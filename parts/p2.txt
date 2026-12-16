@@ -1,0 +1,346 @@
+  const M = {
+    sand: mk(tSand, 8, 0xffffff, 1, 2), concrete: mk(tConc, 4, 0xffffff, 0.95),
+    pA: mk(tPlaster, 4, 0xffffff), pB: mk(tPlaster, 4, 0xf4d6a6), pC: mk(tPlaster, 4, 0xe4c08c), pD: mk(tPlaster, 4, 0xdcd3c0),
+    stone: mk(tStone, 3, 0xffffff), brick: mk(tBrick, 2.5, 0xffffff),
+    wood: mk(tWood, 1.5, 0xffffff, 0.85), woodDark: mk(tWood, 1.5, 0x6a4a30, 0.85),
+    shutter: mk(tWood, 1.5, 0x3f6b6a, 0.85), metalBlue: mk(tMetal, 1, 0x48729c, 0.55), metalRed: mk(tMetal, 1, 0xa84030, 0.55),
+    metalRust: mk(tMetal, 1, 0xffffff, 0.6), metalDark: mk(tMetal, 1, 0x3a3a3a, 0.5), sandbag: mk(tConc, 1, 0xc7b184, 1, 1),
+    glass: plain(0x14181d, 0.12, 0.5), black: plain(0x101010, 0.8), clothA: plain(0xa8382a, 1), clothB: plain(0xe6dcc2, 1), tire: plain(0x1a1a1a, 0.9)
+  };
+  for (const k of ['sand']) M[k].userData.noCast = true;
+
+  // ---------- batched geometry (few draw calls) ----------
+  const batches = new Map();
+  const B = m => { if (!batches.has(m)) batches.set(m, { pos: [], nor: [], uv: [], idx: [] }); return batches.get(m); };
+  function box(mat, cx, cy, cz, w, h, d, o) {
+    o = o || {};
+    const b = B(mat), tm = mat.userData.tm || 4, hx = w / 2, hy = h / 2, hz = d / 2, rot = o.rot || 0, cs = Math.cos(rot), sn = Math.sin(rot);
+    const F = [
+      [1, 0, 0, [[hx, -hy, hz], [hx, -hy, -hz], [hx, hy, -hz], [hx, hy, hz]], 0],
+      [-1, 0, 0, [[-hx, -hy, -hz], [-hx, -hy, hz], [-hx, hy, hz], [-hx, hy, -hz]], 0],
+      [0, 0, 1, [[-hx, -hy, hz], [hx, -hy, hz], [hx, hy, hz], [-hx, hy, hz]], 1],
+      [0, 0, -1, [[hx, -hy, -hz], [-hx, -hy, -hz], [-hx, hy, -hz], [hx, hy, -hz]], 1],
+      [0, 1, 0, [[-hx, hy, hz], [hx, hy, hz], [hx, hy, -hz], [-hx, hy, -hz]], 2],
+      [0, -1, 0, [[-hx, -hy, -hz], [hx, -hy, -hz], [hx, -hy, hz], [-hx, -hy, hz]], 2]];
+    for (const f of F) {
+      const base = b.pos.length / 3, nx = f[0], ny = f[1], nz = f[2], kind = f[4];
+      for (const c of f[3]) {
+        const x = cx + c[0] * cs + c[2] * sn, y = cy + c[1], z = cz - c[0] * sn + c[2] * cs;
+        b.pos.push(x, y, z); b.nor.push(nx * cs + nz * sn, ny, -nx * sn + nz * cs);
+        b.uv.push((kind === 0 ? z : x) / tm, (kind === 2 ? z : y) / tm);
+      }
+      b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+    if (o.solid) {
+      const ex = Math.abs(hx * cs) + Math.abs(hz * sn), ez = Math.abs(hx * sn) + Math.abs(hz * cs);
+      colliders.push({ minX: cx - ex, maxX: cx + ex, minZ: cz - ez, maxZ: cz + ez, minY: cy - hy, maxY: cy + hy });
+    }
+  }
+  function cyl(mat, cx, cy, cz, r, h, o) {
+    o = o || {};
+    const b = B(mat), tm = mat.userData.tm || 1, seg = 16, axis = o.axis || 'y';
+    const tr = (x, y, z) => axis === 'x' ? [y, -x, z] : axis === 'z' ? [x, -z, y] : [x, y, z];
+    const put = (lx, ly, lz, nx, ny, nz, u, v) => {
+      const p = tr(lx, ly, lz), n = tr(nx, ny, nz);
+      b.pos.push(cx + p[0], cy + p[1], cz + p[2]); b.nor.push(n[0], n[1], n[2]); b.uv.push(u, v);
+    };
+    for (let i = 0; i <= seg; i++) {
+      const a = i / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), u = i / seg * 2 * Math.PI * r / tm;
+      put(r * c, -h / 2, r * s, c, 0, s, u, 0); put(r * c, h / 2, r * s, c, 0, s, u, h / tm);
+    }
+    for (let i = 0; i < seg; i++) { const a = i * 2; b.idx.push(a, a + 3, a + 1, a, a + 2, a + 3); }
+    for (const sgn of [1, -1]) {
+      const base = b.pos.length / 3; put(0, sgn * h / 2, 0, 0, sgn, 0, 0, 0);
+      for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2; put(r * Math.cos(a), sgn * h / 2, r * Math.sin(a), 0, sgn, 0, Math.cos(a) * r / tm, Math.sin(a) * r / tm); }
+      for (let i = 0; i < seg; i++) { if (sgn > 0) b.idx.push(base, base + 2 + i, base + 1 + i); else b.idx.push(base, base + 1 + i, base + 2 + i); }
+    }
+    if (o.solid) colliders.push({ minX: cx - r, maxX: cx + r, minZ: cz - r, maxZ: cz + r, minY: cy - h / 2, maxY: cy + h / 2 });
+  }
+  function slab(mat, x1, z1, x2, z2, th) { box(mat, (x1 + x2) / 2, (th || 0.04) / 2, (z1 + z2) / 2, x2 - x1, th || 0.04, z2 - z1); }
+
+  // ---------- wall decoration ----------
+  function onFace(f, fixed, a, y, w, h, depth, mat, off) {
+    const s = (f === 'e' || f === 's') ? 1 : -1, p = fixed + s * (depth / 2 + (off || 0));
+    if (f === 'e' || f === 'w') box(mat, p, y + h / 2, a, depth, h, w); else box(mat, a, y + h / 2, p, w, h, depth);
+  }
+  function windowAt(f, fx, a) {
+    onFace(f, fx, a, 4.0, 1.0, 1.6, 0.05, M.glass);
+    onFace(f, fx, a, 5.65, 1.5, 0.2, 0.18, M.stone); onFace(f, fx, a, 3.85, 1.5, 0.14, 0.28, M.stone);
+    onFace(f, fx, a - 0.58, 3.95, 0.1, 1.7, 0.1, M.stone); onFace(f, fx, a + 0.58, 3.95, 0.1, 1.7, 0.1, M.stone);
+    if (rnd() < 0.45) { onFace(f, fx, a - 0.88, 4.0, 0.5, 1.6, 0.07, M.shutter); onFace(f, fx, a + 0.88, 4.0, 0.5, 1.6, 0.07, M.shutter); }
+  }
+  function doorAt(f, fx, a) {
+    onFace(f, fx, a, 0, 1.5, 2.7, 0.05, M.glass);
+    onFace(f, fx, a, 2.7, 1.9, 0.25, 0.2, M.stone); onFace(f, fx, a - 0.85, 0, 0.14, 2.7, 0.14, M.woodDark); onFace(f, fx, a + 0.85, 0, 0.14, 2.7, 0.14, M.woodDark);
+    onFace(f, fx, a, 0, 2.0, 0.12, 0.7, M.stone);
+  }
+  function awningAt(f, fx, a) {
+    for (let i = 0; i < 6; i++) onFace(f, fx, a - 1.25 + i * 0.5, 3.0, 0.5, 0.06, 1.5, i % 2 ? M.clothB : M.clothA);
+    onFace(f, fx, a - 1.4, 0, 0.1, 3.0, 0.1, M.woodDark, 1.35); onFace(f, fx, a + 1.4, 0, 0.1, 3.0, 0.1, M.woodDark, 1.35);
+  }
+  function decorate(x1, z1, x2, z2, h) {
+    for (const [f, fx, a0, a1] of [['n', z1, x1, x2], ['s', z2, x1, x2], ['w', x1, z1, z2], ['e', x2, z1, z2]]) {
+      const L = a1 - a0; if (L < 5) continue;
+      const n = Math.floor(L / 6);
+      for (let i = 0; i < n; i++) {
+        const a = a0 + (i + 0.5) * L / n, r = rnd();
+        if (h >= 6 && r < 0.7) windowAt(f, fx, a); else if (r > 0.88) doorAt(f, fx, a);
+        if (rnd() < 0.22) awningAt(f, fx, a);
+      }
+      if (rnd() < 0.6) for (let t = a0 + 1; t < a1 - 1; t += 1.4) onFace(f, fx, t, h - 1.15, 0.18, 0.18, 0.8, M.woodDark);
+    }
+  }
+  function block(x1, z1, x2, z2, h, mat, o) {
+    const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2, w = x2 - x1, d = z2 - z1;
+    box(mat, cx, h / 2, cz, w, h, d, { solid: true });
+    box(M.stone, cx, 0.45, cz, w + 0.2, 0.9, d + 0.2);
+    box(mat, cx, h - 0.2, cz, w + 0.4, 0.4, d + 0.4); box(M.stone, cx, h - 0.45, cz, w + 0.3, 0.1, d + 0.3);
+    if (!(o && o.noDecor)) decorate(x1, z1, x2, z2, h);
+  }
+
+  // ---------- props ----------
+  function crate(x, z, s, rot, levels) {
+    s = s || 1.2; levels = levels || 1;
+    for (let i = 0; i < levels; i++) {
+      const y = s / 2 + i * s, r = (rot || 0) + i * 0.15;
+      box(M.wood, x, y, z, s, s, s, { rot: r, solid: true });
+      box(M.woodDark, x, y - s * 0.4, z, s + 0.05, 0.12, s + 0.05, { rot: r });
+      box(M.woodDark, x, y + s * 0.4, z, s + 0.05, 0.12, s + 0.05, { rot: r });
+    }
+  }
+  function barrel(x, z, mat) {
+    cyl(mat || M.metalBlue, x, 0.5, z, 0.3, 1.0, { solid: true });
+    cyl(M.metalDark, x, 0.25, z, 0.31, 0.05); cyl(M.metalDark, x, 0.75, z, 0.31, 0.05);
+  }
+  function sandbags(x, z, len, alongX, rows) {
+    for (let r = 0; r < (rows || 3); r++) for (let i = 0; i < len / 0.75; i++) {
+      const o = (r % 2) * 0.37, p = -len / 2 + i * 0.75 + o + 0.37;
+      const bx = alongX ? x + p : x, bz = alongX ? z : z + p;
+      box(M.sandbag, bx, 0.14 + r * 0.26, bz, alongX ? 0.72 : 0.45, 0.26, alongX ? 0.45 : 0.72, { solid: r === 0 && i === 0 ? false : false });
+    }
+    colliders.push({ minX: alongX ? x - len / 2 : x - 0.25, maxX: alongX ? x + len / 2 : x + 0.25, minZ: alongX ? z - 0.25 : z - len / 2, maxZ: alongX ? z + 0.25 : z + len / 2, minY: 0, maxY: 0.26 * (rows || 3) });
+  }
+  function car(x, z, rot, mat) {
+    box(mat, x, 0.75, z, 4.4, 0.9, 1.9, { rot, solid: true });
+    box(mat, x - 0.2 * Math.cos(rot), 1.5, z + 0.2 * Math.sin(rot), 2.2, 0.7, 1.7, { rot });
+    box(M.glass, x - 0.2 * Math.cos(rot), 1.5, z + 0.2 * Math.sin(rot), 2.25, 0.5, 1.74, { rot });
+    for (const dx of [-1.4, 1.4]) for (const dz of [-0.95, 0.95]) {
+      const wx = x + dx * Math.cos(rot) + dz * Math.sin(rot), wz = z - dx * Math.sin(rot) + dz * Math.cos(rot);
+      cyl(M.tire, wx, 0.36, wz, 0.36, 0.28, { axis: 'z' });
+    }
+  }
+  function platform(x1, z1, x2, z2, top, stepsFromX) { // solid platform + 0.5 m steps
+    box(M.stone, (x1 + x2) / 2, top / 2, (z1 + z2) / 2, x2 - x1, top, z2 - z1, { solid: true });
+    box(M.pC, (x1 + x2) / 2, top + 0.05, (z1 + z2) / 2, x2 - x1 + 0.1, 0.1, z2 - z1 + 0.1);
+    const n = Math.round(top / 0.5) - 1, dir = stepsFromX < (x1 + x2) / 2 ? -1 : 1, edge = dir < 0 ? x1 : x2;
+    for (let i = 0; i < n; i++) { const w = 0.9 * (n - i), xa = edge + dir * w, hh = 0.5 * (i + 1); const lo = Math.min(edge, xa), hi = Math.max(edge, xa); box(M.stone, (lo + hi) / 2, hh / 2, (z1 + z2) / 2, hi - lo, hh, z2 - z1, { solid: true }); }
+  }
+
+  // ================= LAYOUT =================
+  // ground (huge) + paved areas
+  box(M.sand, 0, -0.1, 0, 900, 0.2, 900);
+  slab(M.concrete, -22, 38, 22, 58); slab(M.concrete, -16, -58, 16, -44);
+  slab(M.concrete, 26, -40, 52, -16); slab(M.concrete, -52, -38, -26, -14);
+  slab(M.concrete, -3.2, -42, 3.2, 36, 0.03);
+
+  // buildings / walls (see plan comments in README)
+  const P = [M.pA, M.pB, M.pC, M.pD];
+  block(-60, -6, -34, 36, 9, M.pB);   // west big block (T side of B)
+  block(-22, -6, -4, 36, 8, M.pA);    // between tunnels and mid
+  block(4, -8, 22, 36, 8, M.pC);      // between mid and long A (short A lane runs north of it)
+  block(34, -6, 60, 36, 9, M.pA);     // east big block
+  block(-18, -42, -4, -30, 7, M.pD);  // mid-left (CT side)
+  block(-18, -22, -4, -6, 7, M.pB);   // mid-left (b window south side)
+  block(4, -42, 18, -16, 7, M.pA);    // mid-right (short A north side)
+  block(-20, -58, -18, -52, 6, M.pC); block(18, -58, 20, -52, 6, M.pC);
+  block(-62, -62, 62, -60, 12, M.pC); block(-62, 60, 62, 62, 12, M.pB);
+  block(-62, -60, -60, 60, 12, M.pA); block(60, -60, 62, 60, 12, M.pD);
+  block(-58, -58, -46, -48, 6.5, M.pC);   // B corner house
+  block(40, -58, 56, -52, 7, M.pB);       // A back wall house
+
+  // tunnels roof + wooden beams
+  box(M.stone, -28, 5.8, 4, 12, 1.2, 20, { solid: true });
+  for (let z = -4; z <= 14; z += 3) box(M.woodDark, -28, 5.05, z, 12, 0.3, 0.4);
+  // mid doors (open leaves + lintel) at z = -34
+  box(M.wood, 0, 4.9, -34, 9, 1.0, 0.6, { solid: true });
+  for (const s of [-1, 1]) { box(M.wood, s * 3.9, 2.0, -34, 0.14, 4.0, 3.8); box(M.metalDark, s * 3.82, 2.0, -34, 0.04, 0.3, 3.8); box(M.metalDark, s * 3.82, 1.0, -34, 0.04, 0.3, 3.8); box(M.metalDark, s * 3.82, 3.2, -34, 0.04, 0.3, 3.8); }
+
+  // --- T spawn ---
+  crate(-18, 54, 1.3, 0.2, 2); crate(-16.6, 54.3, 1.3, 0.1); crate(14, 52, 1.3, 0.4); crate(15.4, 52.2, 1.3, 0.2, 2); barrel(-20, 44); barrel(-19.2, 44.6, M.metalRed);
+  sandbags(8, 40, 6, true, 3); sandbags(-10, 40, 6, true, 3); car(36, 50, 0.25, M.metalRust);
+  // --- mid ---
+  crate(-2.2, 18, 1.2, 0, 1); crate(2.3, 4, 1.2, 0.3, 1); crate(-2.4, -14, 1.2, 0.1, 2); barrel(2.6, 22);
+  // --- tunnels ---
+  crate(-30, 24, 1.3, 0.3, 2); crate(-25.5, 8, 1.2, 0.1); crate(-31, 0, 1.2, 0.5, 1); barrel(-24, 14, M.metalRed); barrel(-24, 14.8);
+  // --- long A ---
+  car(26, 14, 1.2, M.metalRust); crate(23.5, 26, 1.3, 0.2, 2); crate(33, 4, 1.4, 0.4, 1); barrel(33.2, -2); sandbags(24.5, 30, 4, true, 3);
+  // --- short A / window lanes ---
+  crate(12, -14, 1.2, 0.2, 1); crate(-10, -24.4, 1.2, 0.3, 1);
+  // --- A site ---
+  crate(44, -20, 1.4, 0.3, 2); crate(45.5, -20.4, 1.4, 0.1); crate(44.6, -21.9, 1.4, 0.4); crate(22.5, -25, 1.3, 0.2); crate(23.9, -25, 1.3, 0.5, 2);
+  platform(50, -44, 58, -36, 2.0, 49.0); crate(54, -48, 1.3, 0.2, 2); barrel(26, -50); barrel(26.8, -50.4, M.metalRed); crate(24, -30, 1.2, 0.3, 1); sandbags(38, -12, 7, true, 3);
+  // --- B site ---
+  crate(-30, -20, 1.4, 0.2, 2); crate(-28.4, -20.3, 1.4, 0.4); crate(-30.4, -18.7, 1.4, 0.1, 1); crate(-44, -14, 1.3, 0.3, 2);
+  platform(-58, -34, -50, -26, 2.0, -49.0); crate(-40, -46, 1.3, 0.2, 2); crate(-38.5, -46.4, 1.3, 0.3); barrel(-24, -48); barrel(-24.8, -48.5, M.metalRed); sandbags(-36, -10, 7, true, 3);
+  // --- CT spawn ---
+  crate(-15.5, -56.5, 1.3, 0.2, 2); crate(15, -56.5, 1.3, 0.4); crate(13.6, -56.8, 1.3, 0.2, 2); barrel(3, -57.4); barrel(3.8, -57.2, M.metalRed); sandbags(-6, -46, 6, true, 3);
+
+  // distant skyline (haze-blended)
+  for (let i = 0; i < 70; i++) {
+    const a = rnd() * Math.PI * 2, d = 92 + rnd() * 90, w = 8 + rnd() * 18, h = 8 + rnd() * 26, dd = 8 + rnd() * 16;
+    box(P[(rnd() * 4) | 0], Math.cos(a) * d, h / 2, Math.sin(a) * d, w, h, dd);
+  }
+
+  // ---------- build meshes ----------
+  batches.forEach((b, mat) => {
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(b.pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(b.nor, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(b.uv, 2));
+    g.setIndex(new T.BufferAttribute(new Uint32Array(b.idx), 1));
+    const m = new T.Mesh(g, mat); m.castShadow = !mat.userData.noCast; m.receiveShadow = true; m.frustumCulled = false; group.add(m);
+  });
+
+  // site letters painted on the ground
+  function letter(ch, x, z) {
+    const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+    g.strokeStyle = 'rgba(235,190,50,0.85)'; g.lineWidth = 14; g.setLineDash([40, 26]); g.beginPath(); g.arc(256, 256, 230, 0, 7); g.stroke(); g.setLineDash([]);
+    g.fillStyle = 'rgba(235,190,50,0.88)'; g.font = 'bold 340px Impact, Arial Black, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, 256, 272);
+    const id = g.getImageData(0, 0, 512, 512); for (let i = 0; i < id.data.length; i += 4) if (rnd() < 0.12) id.data[i + 3] *= 0.35; g.putImageData(id, 0, 0);
+    const t = new T.CanvasTexture(c); if (T.SRGBColorSpace) t.colorSpace = T.SRGBColorSpace; else t.encoding = T.sRGBEncoding;
+    const m = new T.Mesh(new T.PlaneGeometry(11, 11), new T.MeshStandardMaterial({ map: t, transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.06, z); m.receiveShadow = true; group.add(m);
+  }
+  letter('A', 38, -30); letter('B', -38, -26);
+
+  // ---------- gameplay data ----------
+  const spawns = { T: [], CT: [] };
+  for (let i = 0; i < 10; i++) { spawns.T.push({ x: -12 + (i % 5) * 6, z: 50 + Math.floor(i / 5) * 4, yaw: 0 }); spawns.CT.push({ x: -12 + (i % 5) * 6, z: -52 - Math.floor(i / 5) * 3, yaw: Math.PI }); }
+  const sites = { A: { x: 38, z: -30, r: 6 }, B: { x: -38, z: -26, r: 6 } };
+  const P2 = (a) => a.map(p => ({ x: p[0], z: p[1] }));
+  const routes = {
+    mid: P2([[0, 50], [0, 30], [0, 5], [0, -20], [0, -38], [0, -50]]),
+    longA: P2([[28, 50], [28, 34], [28, 5], [28, -8], [36, -24], [38, -30]]),
+    tunnelsB: P2([[-28, 50], [-28, 34], [-28, 5], [-28, -8], [-36, -24], [-38, -26]]),
+    shortA: P2([[0, 20], [0, -12], [10, -12], [22, -12], [34, -24], [38, -30]]),
+    window: P2([[0, -10], [0, -26], [-10, -26], [-24, -26], [-36, -28]]),
+    ctToA: P2([[0, -50], [10, -47], [26, -47], [38, -34], [38, -30]]),
+    ctToB: P2([[0, -50], [-10, -47], [-26, -47], [-38, -30], [-38, -26]])
+  };
+
+  function collide(pos, r, height) {
+    height = height == null ? 1.8 : height;
+    for (const c of colliders) {
+      if (pos.y + height <= c.minY + 0.01 || pos.y + 0.5 >= c.maxY) continue;
+      const nx = Math.max(c.minX, Math.min(pos.x, c.maxX)), nz = Math.max(c.minZ, Math.min(pos.z, c.maxZ)), dx = pos.x - nx, dz = pos.z - nz, d2 = dx * dx + dz * dz;
+      if (d2 >= r * r) continue;
+      if (d2 > 1e-8) { const d = Math.sqrt(d2), p = r - d; pos.x += dx / d * p; pos.z += dz / d * p; }
+      else { const l = pos.x - c.minX, rr = c.maxX - pos.x, t = pos.z - c.minZ, bt = c.maxZ - pos.z, m = Math.min(l, rr, t, bt); if (m === l) pos.x = c.minX - r; else if (m === rr) pos.x = c.maxX + r; else if (m === t) pos.z = c.minZ - r; else pos.z = c.maxZ + r; }
+    }
+    return pos;
+  }
+  function groundAt(x, z, y, r) {
+    r = r == null ? 0.3 : r; let g = 0;
+    for (const c of colliders) if (c.minY <= 0.1 && x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r && c.maxY <= (y || 0) + 0.6) g = Math.max(g, c.maxY);
+    return g;
+  }
+  function rayBlocked(a, b) {
+    const o = [a.x, a.y, a.z], d = [b.x - a.x, b.y - a.y, b.z - a.z];
+    for (const c of colliders) {
+      if (c.maxY < 0.3) continue;
+      const mn = [c.minX, c.minY, c.minZ], mxs = [c.maxX, c.maxY, c.maxZ]; let t0 = 0, t1 = 1, hit = true;
+      for (let i = 0; i < 3 && hit; i++) {
+        if (Math.abs(d[i]) < 1e-9) { if (o[i] < mn[i] || o[i] > mxs[i]) hit = false; }
+        else { let ta = (mn[i] - o[i]) / d[i], tb = (mxs[i] - o[i]) / d[i]; if (ta > tb) { const t = ta; ta = tb; tb = t; } t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) hit = false; }
+      }
+      if (hit) return true;
+    }
+    return false;
+  }
+  function drawMinimap(ctx, w, h, ents) {
+    const sx = w / 124, sz = h / 124, X = x => (x + 62) * sx, Z = z => (z + 62) * sz;
+    ctx.fillStyle = '#1b1812'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#6f6350';
+    for (const c of colliders) if (c.minY < 0.5 && c.maxY > 3) ctx.fillRect(X(c.minX), Z(c.minZ), (c.maxX - c.minX) * sx, (c.maxZ - c.minZ) * sz);
+    ctx.fillStyle = '#c9a43a'; ctx.font = 'bold ' + Math.round(w / 9) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('A', X(sites.A.x), Z(sites.A.z)); ctx.fillText('B', X(sites.B.x), Z(sites.B.z));
+    for (const e of ents || []) { ctx.fillStyle = e.color || '#4fd1ff'; ctx.beginPath(); ctx.arc(X(e.x), Z(e.z), Math.max(2.5, w / 60), 0, 7); ctx.fill(); }
+  }
+
+  // ---------- sky, light, fog ----------
+  function setup(scene, renderer) {
+    const sunDir = new T.Vector3(0.55, 0.7, 0.38).normalize(), fogCol = 0xe2d2b0;
+    scene.fog = new T.Fog(fogCol, 70, 300);
+    scene.add(group);
+    const sky = new T.Mesh(new T.SphereGeometry(450, 32, 16), new T.ShaderMaterial({
+      side: T.BackSide, depthWrite: false, fog: false,
+      uniforms: { sunDir: { value: sunDir } },
+      vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: 'varying vec3 vD; uniform vec3 sunDir; void main(){ float h = clamp(vD.y,0.0,1.0); vec3 top = vec3(0.30,0.52,0.86); vec3 hor = vec3(0.89,0.82,0.69); vec3 col = mix(hor, top, pow(h,0.55)); if(vD.y<0.0) col = hor*0.9; float s = max(dot(vD, sunDir),0.0); col += vec3(1.0,0.88,0.62)*(pow(s,600.0)*3.0 + pow(s,12.0)*0.22); gl_FragColor = vec4(col,1.0); }'
+    }));
+    sky.renderOrder = -10; sky.frustumCulled = false; group.add(sky);
+    const modern = REV >= 155, sun = new T.DirectionalLight(0xfff0d2, modern ? 3.4 : 1.15);
+    sun.position.copy(sunDir).multiplyScalar(160); sun.castShadow = true;
+    sun.shadow.mapSize.set(SHADOW, SHADOW); const sc = sun.shadow.camera; sc.left = sc.bottom = -88; sc.right = sc.top = 88; sc.near = 20; sc.far = 340;
+    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06; group.add(sun, sun.target);
+    group.add(new T.HemisphereLight(0xbcd7ff, 0xb89868, modern ? 1.5 : 0.62));
+    if (renderer) {
+      renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+      renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+      if (T.SRGBColorSpace) renderer.outputColorSpace = T.SRGBColorSpace; else renderer.outputEncoding = T.sRGBEncoding;
+    }
+  }
+
+  return { group, setup, colliders, spawns, sites, routes, collide, groundAt, rayBlocked, drawMinimap, bounds: { min: -60, max: 60 } };
+}
+
+const MAPI = createMap({shadowSize: TOUCH ? 1024 : 2048});
+MAPI.setup(scene, renderer);
+// مسارات دورية للأعداء: الأجزاء البعيدة عن نقطة ظهور اللاعب فقط
+const PATROLS = {};
+for (const k in MAPI.routes){ const pts = MAPI.routes[k].filter(p => p.z <= 30); if (pts.length >= 2) PATROLS[k] = pts; }
+
+/* ---------- فيزياء: مصادمات الخريطة (collide / groundAt / rayBlocked) ---------- */
+const tmp = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
+function move(o,dx,dz,r,fy=0){
+  tmp.set(o.x+dx, fy, o.z+dz); MAPI.collide(tmp, r, 1.8);
+  o.x = Math.max(-59, Math.min(59, tmp.x)); o.z = Math.max(-59, Math.min(59, tmp.z));
+}
+function losEye(ax,ay,az,bx,by,bz){ _a.set(ax,ay,az); _b.set(bx,by,bz); return !MAPI.rayBlocked(_a,_b); }
+const rnd = (a,b) => a + Math.random()*(b-a);
+const angDiff = (a,b) => ((a-b+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;
+
+/* ---------- الصوت (Web Audio API) ---------- */
+let AC, NB;
+function audio(){
+  if (AC){ AC.resume(); return; }
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  NB = AC.createBuffer(1, AC.sampleRate*.4, AC.sampleRate);
+  const d = NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random()*2-1;
+}
+function sfx(kind, vol=1){
+  if (!AC) return;
+  const t = AC.currentTime, g = AC.createGain(); g.connect(AC.destination);
+  if (kind === "shot" || kind === "eshot"){
+    const n = AC.createBufferSource(); n.buffer = NB;
+    const f = AC.createBiquadFilter(); f.type = "lowpass";
+    f.frequency.setValueAtTime(kind === "shot" ? 5000 : 2500, t); f.frequency.exponentialRampToValueAtTime(300, t+.15);
+    n.connect(f); f.connect(g);
+    g.gain.setValueAtTime(.5*vol, t); g.gain.exponentialRampToValueAtTime(.001, t+.18);
+    n.start(t); n.stop(t+.2);
+  } else {
+    const o = AC.createOscillator(), P = {click:["square",900,.05], hit:["sine",1500,.06], hurt:["sawtooth",120,.2], plant:["sine",600,.12]}[kind];
+    o.type = P[0]; o.frequency.value = P[1]; o.connect(g);
+    g.gain.setValueAtTime(.2, t); g.gain.exponentialRampToValueAtTime(.001, t+P[2]);
+    o.start(t); o.stop(t+P[2]);
+  }
+}
+
+/* ---------- حالة اللعبة واللاعب ---------- */
+let state = "menu";                     // menu | play | pause | over
+let locked = false, noLock = false, down = false, fired = false;
+const K = {};                           // المفاتيح المضغوطة
+const P = {x:0,y:1.7,z:0,vx:0,vz:0,h:1.7,fy:0,vy:0,g:true,yaw:0,pitch:0,hp:100,kills:0};
+let weapon = WEAPONS.rifle, inv = {}, cd = 0, reloading = false, rt = 0, kick = 0, flashT = 0;
+let ads = false, adsT = 0, sprMul = 1, lastW = "pistol", timeLeft = 0, enemies = [], tr = [], planted = false, plantT = 0, bomb = null, msgT = 0, bobT = 0, moving = false;
+
+/* ---------- نموذج السلاح (View Model بسيط من BoxGeometry) ---------- */
+const vm = new THREE.Group(); camera.add(vm);
+let flash;
