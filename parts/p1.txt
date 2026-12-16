@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ساحة الغبار — FPS</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b0c0e">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>
+:root{--bg:#0e1013;--ac:#de9b35;--tx:#e8e8e8;--hp:#5fd35f;--bad:#e5483f;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--bg);color:var(--tx);font-family:"Segoe UI",Tahoma,"Noto Sans Arabic",Arial,sans-serif;overflow:hidden;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;inset:0;pointer-events:none;display:none;direction:ltr}
+.top{display:flex;justify-content:center;gap:12px;padding:10px}
+.box{background:rgba(14,16,19,.78);border:1px solid #2a2f36;border-bottom:2px solid var(--ac);padding:6px 14px;display:flex;align-items:center;gap:8px;font-size:18px}
+.lb{font-size:13px;color:#8b929a}
+.bar{width:150px;height:10px;background:#23272d}.bar i{display:block;height:100%;width:100%;background:var(--hp);transition:width .1s}
+#xh{position:fixed;left:50%;top:50%;width:0;height:0;--g:5px}
+#xh i{position:absolute;background:#4cff4c;box-shadow:0 0 0 1px #000}
+#xh .h{width:8px;height:2px;top:-1px}#xh .v{width:2px;height:8px;left:-1px}
+#xh .l{left:calc(-8px - var(--g))}#xh .r{left:var(--g)}#xh .t{top:calc(-8px - var(--g))}#xh .b{top:var(--g)}
+#xh.hit i{background:var(--bad)}
+#msg{position:fixed;left:0;right:0;top:62%;text-align:center;font-size:20px;color:var(--ac);text-shadow:0 0 4px #000}
+#rl{position:fixed;left:50%;top:56%;width:140px;margin-left:-70px;height:6px;background:#23272d;display:none}
+#rl i{display:block;height:100%;width:0;background:var(--ac)}
+.ammo{position:fixed;right:24px;bottom:20px;font-size:44px;text-shadow:0 0 6px #000}
+.ammo small{font-size:22px;color:#9aa}
+#wn{font-size:16px;color:var(--ac);display:block;text-align:right}
+#dmg{position:fixed;inset:0;background:radial-gradient(transparent 45%,rgba(200,20,20,.7));opacity:0;transition:opacity .25s}
+#ov{position:fixed;inset:0;background:radial-gradient(#1b1f25,#08090b);display:flex;align-items:center;justify-content:center}
+.card{text-align:center;padding:36px 44px;border:1px solid #2a2f36;border-top:3px solid var(--ac);background:rgba(20,23,28,.92);max-width:92vw}
+h1{font-size:44px;margin-bottom:10px}
+.card p{color:#aeb4bb;margin:8px 0 22px;line-height:1.8}
+button{font:inherit;font-size:20px;background:var(--ac);color:#111;border:0;padding:12px 40px;cursor:pointer;font-weight:700}
+button:hover{filter:brightness(1.15)}
+.card small{display:block;margin-top:20px;color:#7d848c;line-height:1.9}
+body{touch-action:none}
+.tn{display:none}.touch .tn{display:block}.touch .kb{display:none}
+#tc{display:none}.touch #tc{display:block}
+#tc *{pointer-events:auto;touch-action:none}
+#lk{position:fixed;inset:0}
+#joy{position:fixed;left:24px;bottom:24px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.3)}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:rgba(255,255,255,.35);pointer-events:none!important}
+.tb{position:fixed;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(20,22,26,.55);color:#fff;padding:0;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+#bfire{right:28px;bottom:40px;width:96px;height:96px;background:rgba(229,72,63,.55);font-size:18px}
+#bjump{right:140px;bottom:30px;width:60px;height:60px}
+#bcrh{right:150px;bottom:100px;width:60px;height:60px}
+#brel{right:36px;bottom:150px;width:60px;height:60px}
+#bsw{right:112px;bottom:172px;width:60px;height:60px}
+#bpl{left:50%;bottom:90px;transform:translateX(-50%);border-radius:30px;padding:0 22px;height:56px;background:rgba(222,155,53,.85);color:#111;display:none}
+.touch .ammo{bottom:auto;top:58px;right:12px;font-size:30px}.touch .ammo small{font-size:16px}
+.touch .box{font-size:14px;padding:4px 8px;gap:5px}.touch .bar{width:80px}.touch #msg{top:30%}
+#load{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:#0b0c0e;color:var(--ac);font-size:22px}
+#mm{position:fixed;left:10px;top:58px;width:120px;height:120px;border:2px solid rgba(255,255,255,.3);border-radius:8px;background:#1b1812}
+.touch #mm{width:92px;height:92px;top:48px}
+#ov{background:transparent;pointer-events:none}
+#ov .card,#ov .zm{pointer-events:auto}
+#ov.menu{justify-content:flex-start;padding:0 6vw}
+#ov.menu .card{background:linear-gradient(270deg,rgba(6,7,9,.84),rgba(6,7,9,.35));border:0;border-right:3px solid var(--ac);text-align:right;padding:26px 34px;max-width:min(92vw,440px);backdrop-filter:blur(3px)}
+#ov.plain{pointer-events:auto;background:rgba(0,0,0,.62)}
+#ov.plain .chips,#ov.plain #vw,#ov.plain .zm,#ov.plain .deco,#ov.plain .logo{display:none}
+.deco{position:fixed;inset:0;pointer-events:none}
+.bars::before,.bars::after{content:"";position:fixed;left:0;right:0;height:7vh;background:#000}
+.bars::before{top:0}.bars::after{bottom:0}
+.vig{background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.65) 100%)}
+.grain{opacity:.09;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");animation:gr .6s steps(3) infinite}
+@keyframes gr{0%{background-position:0 0}33%{background-position:-40px 30px}66%{background-position:30px -50px}100%{background-position:0 0}}
+#ov h1{font-size:clamp(38px,9vw,72px);line-height:1.15;background:linear-gradient(#fff1c2,#d99a2b 70%,#8a5a12);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:6px;filter:drop-shadow(0 3px 8px #000a)}
+.card small.logo{margin:0 0 6px;color:#b9c0c8;font-size:13px}
+.chips{display:flex;gap:8px;justify-content:flex-start;margin:4px 0 16px}
+.chips button,button.sec{background:rgba(20,22,26,.75);color:#e8e8e8;border:1px solid #4a5058;font-size:15px;padding:8px 16px}
+.chips button.on{background:var(--ac);color:#111;border-color:var(--ac)}
+button.sec{display:block;margin:10px 0 0 auto;font-size:14px}
+.zm{position:fixed;left:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px}
+.zm button{width:46px;height:46px;padding:0;border-radius:50%;font-size:22px;background:rgba(20,22,26,.75);color:#fff;border:1px solid #4a5058}
+#ov.plain .mo{display:none}
+#ov.menu{justify-content:flex-start;padding:0 5vw}
+#ov.menu .card{background:linear-gradient(270deg,rgba(6,7,9,.9),rgba(6,7,9,.55) 70%,rgba(6,7,9,.1));border:0;border-right:3px solid var(--ac);padding:2.4vh 2.6vw;max-width:min(94vw,460px);max-height:88vh;overflow:auto;text-align:right;animation:slidein .7s ease both}
+@keyframes slidein{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
+#ov h1{font-size:clamp(34px,13vh,80px)}
+.rule{height:2px;margin:6px 0 10px;background:linear-gradient(270deg,var(--ac),transparent)}
+.card small.logo{display:flex;align-items:center;gap:8px;margin:0 0 4px;color:#d9b36a;font-size:clamp(11px,2.4vh,14px)}
+.logo i{display:block;width:26px;height:1px;background:#d9b36a}
+.card p{font-size:clamp(12px,2.6vh,15px);margin:6px 0 12px}
+#go{display:block;width:100%;font-size:clamp(16px,3.6vh,22px);padding:1.4vh 20px;background:linear-gradient(#ffd27a,#d6902a);border-radius:6px;animation:pulse 2.2s infinite}
+#go:disabled{opacity:.6;animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(222,155,53,.55)}70%{box-shadow:0 0 0 16px rgba(222,155,53,0)}100%{box-shadow:0 0 0 0 rgba(222,155,53,0)}}
+.row2{display:flex;gap:8px;margin-top:10px}
+.row2 button.sec{flex:1;margin:0}
+.ghost{background:rgba(20,22,26,.6);color:#cfd5dc;border:1px solid #4a5058;font-size:13px;padding:7px 12px;pointer-events:auto}
+#fs{position:fixed;left:14px;top:calc(7vh + 10px)}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.pills span{font-size:11px;color:#c3c9d0;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);padding:3px 9px;border-radius:12px}
+.hint{position:fixed;left:50%;bottom:calc(7vh + 8px);transform:translateX(-50%);font-size:12px;color:#d5d9de;background:rgba(0,0,0,.4);padding:4px 14px;border-radius:14px;pointer-events:none;white-space:nowrap}
+.sweep{background:linear-gradient(105deg,transparent 40%,rgba(255,220,150,.07) 50%,transparent 60%);background-size:250% 100%;animation:sw 7s linear infinite}
+@keyframes sw{from{background-position:150% 0}to{background-position:-100% 0}}
+#rot{display:none;position:fixed;inset:0;z-index:20;background:#0b0c0e;color:#fff;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-size:20px;text-align:center;padding:20px}
+#rot b{font-size:56px;display:block;animation:tilt 2s ease-in-out infinite}
+#rot small{color:#8b929a;font-size:14px}
+@keyframes tilt{0%,100%{transform:rotate(0)}50%{transform:rotate(-90deg)}}
+@media (orientation:portrait) and (pointer:coarse){#rot{display:flex}}
+#bads{right:36px;bottom:222px;width:60px;height:60px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud">
+  <div class="top">
+    <div class="box"><span class="lb">الصحة</span><div class="bar"><i id="hpf"></i></div><b id="hpn">100</b></div>
+    <div class="box"><b id="tm">2:00</b></div>
+    <div class="box"><span class="lb">الإصابات</span><b id="kl">0</b></div>
+    <div class="box"><span class="lb">الأعداء</span><b id="en">0</b></div>
+  </div>
+  <canvas id="mm" width="140" height="140"></canvas>
+  <div id="xh"><i class="h l"></i><i class="h r"></i><i class="v t"></i><i class="v b"></i></div><div id="msg"></div>
+  <div id="rl"><i id="rlf"></i></div>
+  <div class="ammo"><span id="wn"></span><b id="am">30</b><small> / <span id="rs">90</span></small></div>
+  <div id="dmg"></div>
+  <div id="tc"><div id="lk"></div><div id="joy"><i id="knob"></i></div>
+    <button class="tb" id="bfire">إطلاق</button><button class="tb" id="bjump">قفز</button><button class="tb" id="bcrh">جلوس</button>
+    <button class="tb" id="brel">تلقيم</button><button class="tb" id="bsw">تبديل</button><button class="tb" id="bads">زوم</button><button class="tb" id="bpl">زرع القنبلة</button></div>
+</div>
+<div id="ov" class="menu">
+  <div class="deco bars"></div><div class="deco vig"></div><div class="deco grain"></div><div class="deco sweep"></div>
+  <button id="fs" class="mo ghost">⛶ شاشة كاملة</button>
+  <div class="card">
+    <small class="logo mo"><i></i>عملية إبطال القنبلة<i></i></small>
+    <h1 id="t1">ساحة الغبار</h1>
+    <div class="rule mo"></div>
+    <p id="t2">أقصِ جميع الأعداء قبل انتهاء الوقت، أو ازرع القنبلة في الموقع A أو B.</p>
+    <div class="chips mo" id="df"><button data-d="easy">سهل</button><button data-d="normal" class="on">متوسط</button><button data-d="hard">صعب</button></div>
+    <button id="go">ابدأ اللعب</button>
+    <div class="row2 mo"><button id="vw" class="sec">عرض الخريطة</button></div>
+    <div class="pills mo kb"><span>WASD حركة</span><span>الفأرة تصويب</span><span>R تلقيم</span><span>Shift مشي هادئ</span><span>C جلوس</span><span>Space قفز</span><span>E زرع القنبلة</span><span>كليك يمين زوم</span></div>
+    <small class="tn mo">عصا الحركة يساراً · اسحب للتصويب · الأزرار يميناً</small>
+  </div>
+  <div class="zm mo"><button id="zi">＋</button><button id="zo">－</button></div>
+  <div class="hint mo">اسحب للتدوير · قرّب بإصبعين أو بالعجلة</div>
+</div>
+<div id="rot"><b>📱</b>أدر الجوال إلى الوضع الأفقي<small>اللعبة مصممة للعرض بالعرض</small></div>
+<div id="load">جارٍ تحميل الخريطة الواقعية...</div>
+
+<script>
+(function(){
+  function show(m){
+    var l = document.getElementById("load"); if (!l) return;
+    l.style.flexDirection = "column"; l.style.textAlign = "center"; l.style.padding = "20px";
+    l.innerHTML = "تعذّر تشغيل اللعبة<small style='display:block;margin-top:12px;font-size:14px;color:#cfd5dc;direction:ltr'>" + String(m).replace(/</g,"&lt;") + "</small><small style='display:block;margin-top:12px;font-size:14px;color:#8b929a'>افتح الملف في Chrome مع اتصال بالإنترنت</small>";
+  }
+  addEventListener("error", function(e){ show(e.message || "error"); });
+  addEventListener("unhandledrejection", function(e){ show((e.reason && e.reason.message) || e.reason); });
+  setTimeout(function(){ var l = document.getElementById("load"); if (l) l.innerHTML = "التحميل بطيء...<small style='display:block;margin-top:12px;font-size:14px;color:#8b929a'>إذا بقيت الشاشة هكذا افتح الملف في Chrome مع إنترنت</small>"; }, 12000);
+})();
+</script>
+<script>if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) navigator.serviceWorker.register("sw.js");</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
+import {OrbitControls} from "three/addons/controls/OrbitControls.js";
+import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
+"use strict";
+/* =====================================================================
+   Dust Lite FPS — ملف واحد، Three.js (UMD) بدون ES Modules.
+   الهيكل: الإعدادات → الخريطة → اللاعب/السلاح → الأعداء → حلقة اللعبة.
+   ===================================================================== */
+
+/* ---------- الإعدادات: عدّل صعوبة الأعداء من هنا ---------- */
+const CFG = {
+  roundTime: 180,          // مدة الجولة بالثواني
+  enemyCount: 4,           // 3-5 مناسب
+  enemyAcc: 0.55,          // دقة الأعداء (0..1)، تقل مع المسافة
+  enemyFireDelay: [0.45, 0.9], // الفاصل بين الطلقات (أقل، أعلى)
+  enemyDmg: 7,             // ضرر الطلقة على اللاعب
+  enemyHP: 100,
+  enemySpeed: 3.2,
+  enemySight: 55,          // مدى الرؤية
+  enemyFov: 1.2            // نصف زاوية الرؤية (راديان)
+};
+
+/* ---------- نماذج 3D خارجية (GLB/GLTF) — اتركها فارغة لاستخدام الشخصيات المدمجة ---------- */
+const MODELS = {
+  enemies: [],        // مثال: ["models/char1.glb","models/char2.glb"] أو data:model/gltf-binary;base64,...
+  weapons: {},        // مثال: {rifle:"models/ak.glb", pistol:"models/pistol.glb"}
+  enemyHeight: 1.9,   // الطول المطلوب للشخصية (يُضبط تلقائياً)
+  enemyYaw: 0,        // لو النموذج ينظر لاتجاه خاطئ: Math.PI (180°) أو Math.PI/2
+  weaponYaw: {}       // مثال: {rifle: Math.PI/2} حتى تتجه الماسورة للأمام (-Z)
+};
+const ENEMY_TPL = [], WEAPON_TPL = {};
+
+/* ---------- الأسلحة: لإضافة سلاح أضف كائناً جديداً هنا (وزر رقم له) ---------- */
+const WEAPONS = {
+  rifle:  {name:"الرشاش",  dmg:34, head:2.5, rate:.10, mag:30, reserve:90, reload:1.8, spread:.010, kick:.012, auto:true,  color:0x2b2f33, len:.55, zoomFov:45},
+  pistol: {name:"المسدس", dmg:26, head:2.5, rate:.25, mag:12, reserve:36, reload:1.2, spread:.006, kick:.018, auto:false, color:0x3a3d42, len:.30, zoomFov:58}
+};
+for (const k in WEAPONS) WEAPONS[k].id = k;
+const SLOT = {Digit1:"rifle", Digit2:"pistol"};
+
+/* ---------- المشهد والكاميرا ---------- */
+const TOUCH = matchMedia("(pointer:coarse)").matches || "ontouchstart" in window;
+const $ = id => document.getElementById(id);
+const cv = $("cv");
+const renderer = new THREE.WebGLRenderer({canvas:cv, antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1.5 : 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(75, 1, .05, 700);
+camera.rotation.order = "YXZ"; scene.add(camera);
+function resize(){ renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize); resize();
+
+/* ===== الخريطة الواقعية (من cs_map_preview.html): خامات PBR + ظلال + سماء + ضباب ===== */
+function createMap(opts = {}) {
+  const T = THREE;
+  const MOBILE = typeof navigator !== 'undefined' && /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
+  const TEX = opts.texSize || (MOBILE ? 256 : 512);
+  const SHADOW = opts.shadowSize || 2048;
+  const REV = parseInt(T.REVISION, 10);
+  const group = new T.Group(); group.name = 'CSMap';
+  const colliders = [];
+
+  // ---------- deterministic random ----------
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const rnd = mulberry32(opts.seed || 7);
+
+  // ---------- tileable value noise ----------
+  function hash(i, j, s) { let h = Math.imul(i | 0, 374761393) + Math.imul(j | 0, 668265263) + Math.imul(s | 0, 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+  const gridCache = new Map();
+  function grid(px, py, s) { // random lattice, computed once per (px,py,seed)
+    const k = (px * 4096 + py) * 64 + s; let g = gridCache.get(k);
+    if (!g) { g = new Float32Array(px * py); for (let j = 0; j < py; j++) for (let i = 0; i < px; i++) g[j * px + i] = hash(i, j, s); gridCache.set(k, g); }
+    return g;
+  }
+  function vn2(u, v, px, py, s) {
+    const g = grid(px, py, s), x = u * px, y = v * py, xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const sx = xf * xf * (3 - 2 * xf), sy = yf * yf * (3 - 2 * yf);
+    const x0 = xi % px, x1 = (xi + 1) % px, y0 = (yi % py) * px, y1 = ((yi + 1) % py) * px;
+    const a = g[y0 + x0], b = g[y0 + x1], c = g[y1 + x0], d = g[y1 + x1];
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  }
+  const vn = (u, v, p, s) => vn2(u, v, p, p, s);
+  function fbm(u, v, p, oct, s) { let a = 0, amp = 0.5, tot = 0; for (let o = 0; o < oct; o++) { a += amp * vn(u, v, p << o, s + o); tot += amp; amp *= 0.5; } return a / tot; }
+  const mix = (a, b, t) => a + (b - a) * t;
+
+  function makeTex(fn) {
+    const S = TEX, c = document.createElement('canvas'), b = document.createElement('canvas');
+    c.width = c.height = b.width = b.height = S;
+    const cx = c.getContext('2d'), bx = b.getContext('2d'), id = cx.createImageData(S, S), ib = bx.createImageData(S, S);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const r = fn(x / S, y / S), i = (y * S + x) * 4, h = r[3] * 255;
+      id.data[i] = r[0]; id.data[i + 1] = r[1]; id.data[i + 2] = r[2]; id.data[i + 3] = 255;
+      ib.data[i] = ib.data[i + 1] = ib.data[i + 2] = h; ib.data[i + 3] = 255;
+    }
+    cx.putImageData(id, 0, 0); bx.putImageData(ib, 0, 0);
+    const map = new T.CanvasTexture(c), bump = new T.CanvasTexture(b);
+    for (const t of [map, bump]) { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; }
+    if (T.SRGBColorSpace) map.colorSpace = T.SRGBColorSpace; else map.encoding = T.sRGBEncoding;
+    return { map, bump };
+  }
+
+  // ---------- procedural textures ----------
+  const tSand = makeTex((u, v) => {
+    const n = fbm(u, v, 4, 5, 1), m = fbm(u, v, 32, 3, 2), sp = vn(u, v, 256, 3), w = vn2(u, v, 3, 40, 4);
+    let k = 0.82 + 0.34 * n + 0.14 * (m - 0.5) + 0.14 * (sp - 0.5) + 0.06 * (w - 0.5);
+    if (sp > 0.94) k *= 0.76;
+    return [216 * k, 190 * k, 144 * k, 0.45 * n + 0.35 * m + 0.2 * sp];
+  });
+  const tPlaster = makeTex((u, v) => {
+    const n = fbm(u, v, 3, 5, 4), st = vn2(u, v, 24, 2, 5), dirt = fbm(u, v, 6, 4, 6), sp = vn(u, v, 128, 7), bp = fbm(u, v, 5, 3, 8);
+    let k = 0.93 + 0.2 * n - 0.2 * Math.max(0, st - 0.55) * 1.6 - 0.12 * Math.max(0, dirt - 0.6);
+    k *= 0.95 + 0.1 * sp;
+    let c = [236 * k, 220 * k, 188 * k], h = 0.75 + 0.2 * sp;
+    if (bp > 0.68) {
+      const t = Math.min(1, (bp - 0.68) * 14), rows = 12, bw = 1 / 6, r = Math.floor(v * rows), off = (r % 2) * 0.5;
+      const bx = ((u + off * bw) / bw) % 1, by = (v * rows) % 1, mort = bx < 0.07 || by < 0.1;
+      const bk = 0.82 + 0.34 * vn(u, v, 64, 9), bc = mort ? [196, 182, 156] : [172 * bk, 100 * bk, 68 * bk];
+      c = [mix(c[0], bc[0], t), mix(c[1], bc[1], t), mix(c[2], bc[2], t)]; h = mix(h, mort ? 0.15 : 0.32, t);
+    }
+    return [c[0], c[1], c[2], h];
+  });
+  const tStone = makeTex((u, v) => {
+    const rows = 6, cols = 3, r = Math.floor(v * rows), off = (r % 2) * 0.5, cu = (u + off / cols) * cols, id = Math.floor(cu), fu = cu - id, fv = (v * rows) % 1;
+    const n = fbm(u, v, 8, 4, 10), per = 0.85 + 0.3 * hash(id, r, 11), edge = fu < 0.03 || fu > 0.97 || fv < 0.04 || fv > 0.96;
+    const k = per * (0.85 + 0.3 * n);
+    return edge ? [70, 64, 56, 0.1] : [196 * k, 184 * k, 160 * k, 0.5 + 0.4 * n];
+  });
+  const tBrick = makeTex((u, v) => {
+    const rows = 16, cols = 8, r = Math.floor(v * rows), off = (r % 2) * 0.5, cu = (u + off / cols) * cols, id = Math.floor(cu), fu = cu - id, fv = (v * rows) % 1;
+    const n = fbm(u, v, 16, 3, 12), k = (0.75 + 0.5 * hash(id, r, 13)) * (0.9 + 0.2 * n), mort = fu < 0.05 || fv < 0.1;
+    return mort ? [190, 180, 160, 0.1] : [160 * k, 92 * k, 66 * k, 0.5 + 0.3 * n];
+  });
+  const tWood = makeTex((u, v) => {
+    const pu = u * 8, id = Math.floor(pu), fu = pu - id, g = vn2(u + id * 0.13, v, 48, 3, 14), g2 = vn2(u, v, 160, 6, 15), gap = fu < 0.04 || fu > 0.96;
+    const k = (0.72 + 0.5 * g) * (0.9 + 0.2 * hash(id, 1, 16)) * (0.94 + 0.12 * g2);
+    return gap ? [34, 24, 14, 0.05] : [156 * k, 110 * k, 64 * k, 0.4 + 0.6 * g];
+  });
+  const tMetal = makeTex((u, v) => {
+    const rust = fbm(u, v, 8, 4, 17), s = vn(u, v, 128, 18), line = (v * 4) % 1 < 0.02;
+    const t = Math.max(0, Math.min(1, (rust - 0.5) * 5)), k = 0.9 + 0.2 * s;
+    return line ? [30, 30, 30, 0.1] : [mix(112, 150, t) * k, mix(120, 78, t) * k, mix(116, 40, t) * k, 0.5 + 0.3 * s];
+  });
+  const tConc = makeTex((u, v) => {
+    const n = fbm(u, v, 6, 5, 19), sp = vn(u, v, 200, 20), crack = Math.abs(vn(u, v, 5, 21) - 0.5) < 0.012;
+    const k = 0.82 + 0.3 * n + 0.1 * (sp - 0.5);
+    return crack ? [60, 58, 54, 0.05] : [158 * k, 154 * k, 146 * k, 0.5 * n + 0.5 * sp];
+  });
+
+  // ---------- materials ----------
+  function mk(t, tm, color, rough, bump) {
+    const m = new T.MeshStandardMaterial({ map: t.map, bumpMap: t.bump, bumpScale: bump == null ? 1.5 : bump, color: color == null ? 0xffffff : color, roughness: rough == null ? 0.95 : rough, metalness: 0 });
+    m.userData.tm = tm; return m;
+  }
+  const plain = (c, r, mt) => { const m = new T.MeshStandardMaterial({ color: c, roughness: r == null ? 0.9 : r, metalness: mt || 0 }); m.userData.tm = 4; return m; };
