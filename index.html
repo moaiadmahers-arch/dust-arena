@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ساحة الغبار — FPS</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b0c0e">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>
+:root{--bg:#0e1013;--ac:#de9b35;--tx:#e8e8e8;--hp:#5fd35f;--bad:#e5483f;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--bg);color:var(--tx);font-family:"Segoe UI",Tahoma,"Noto Sans Arabic",Arial,sans-serif;overflow:hidden;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;inset:0;pointer-events:none;display:none;direction:ltr}
+.top{display:flex;justify-content:center;gap:12px;padding:10px}
+.box{background:rgba(14,16,19,.78);border:1px solid #2a2f36;border-bottom:2px solid var(--ac);padding:6px 14px;display:flex;align-items:center;gap:8px;font-size:18px}
+.lb{font-size:13px;color:#8b929a}
+.bar{width:150px;height:10px;background:#23272d}.bar i{display:block;height:100%;width:100%;background:var(--hp);transition:width .1s}
+#xh{position:fixed;left:50%;top:50%;width:0;height:0;--g:5px}
+#xh i{position:absolute;background:#4cff4c;box-shadow:0 0 0 1px #000}
+#xh .h{width:8px;height:2px;top:-1px}#xh .v{width:2px;height:8px;left:-1px}
+#xh .l{left:calc(-8px - var(--g))}#xh .r{left:var(--g)}#xh .t{top:calc(-8px - var(--g))}#xh .b{top:var(--g)}
+#xh.hit i{background:var(--bad)}
+#msg{position:fixed;left:0;right:0;top:62%;text-align:center;font-size:20px;color:var(--ac);text-shadow:0 0 4px #000}
+#rl{position:fixed;left:50%;top:56%;width:140px;margin-left:-70px;height:6px;background:#23272d;display:none}
+#rl i{display:block;height:100%;width:0;background:var(--ac)}
+.ammo{position:fixed;right:24px;bottom:20px;font-size:44px;text-shadow:0 0 6px #000}
+.ammo small{font-size:22px;color:#9aa}
+#wn{font-size:16px;color:var(--ac);display:block;text-align:right}
+#dmg{position:fixed;inset:0;background:radial-gradient(transparent 45%,rgba(200,20,20,.7));opacity:0;transition:opacity .25s}
+#ov{position:fixed;inset:0;background:radial-gradient(#1b1f25,#08090b);display:flex;align-items:center;justify-content:center}
+.card{text-align:center;padding:36px 44px;border:1px solid #2a2f36;border-top:3px solid var(--ac);background:rgba(20,23,28,.92);max-width:92vw}
+h1{font-size:44px;margin-bottom:10px}
+.card p{color:#aeb4bb;margin:8px 0 22px;line-height:1.8}
+button{font:inherit;font-size:20px;background:var(--ac);color:#111;border:0;padding:12px 40px;cursor:pointer;font-weight:700}
+button:hover{filter:brightness(1.15)}
+.card small{display:block;margin-top:20px;color:#7d848c;line-height:1.9}
+body{touch-action:none}
+.tn{display:none}.touch .tn{display:block}.touch .kb{display:none}
+#tc{display:none}.touch #tc{display:block}
+#tc *{pointer-events:auto;touch-action:none}
+#lk{position:fixed;inset:0}
+#joy{position:fixed;left:24px;bottom:24px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.3)}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:rgba(255,255,255,.35);pointer-events:none!important}
+.tb{position:fixed;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(20,22,26,.55);color:#fff;padding:0;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+#bfire{right:28px;bottom:40px;width:96px;height:96px;background:rgba(229,72,63,.55);font-size:18px}
+#bjump{right:140px;bottom:30px;width:60px;height:60px}
+#bcrh{right:150px;bottom:100px;width:60px;height:60px}
+#brel{right:36px;bottom:150px;width:60px;height:60px}
+#bsw{right:112px;bottom:172px;width:60px;height:60px}
+#bpl{left:50%;bottom:90px;transform:translateX(-50%);border-radius:30px;padding:0 22px;height:56px;background:rgba(222,155,53,.85);color:#111;display:none}
+.touch .ammo{bottom:auto;top:58px;right:12px;font-size:30px}.touch .ammo small{font-size:16px}
+.touch .box{font-size:14px;padding:4px 8px;gap:5px}.touch .bar{width:80px}.touch #msg{top:30%}
+#load{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:#0b0c0e;color:var(--ac);font-size:22px}
+#mm{position:fixed;left:10px;top:58px;width:120px;height:120px;border:2px solid rgba(255,255,255,.3);border-radius:8px;background:#1b1812}
+.touch #mm{width:92px;height:92px;top:48px}
+#ov{background:transparent;pointer-events:none}
+#ov .card,#ov .zm{pointer-events:auto}
+#ov.menu{justify-content:flex-start;padding:0 6vw}
+#ov.menu .card{background:linear-gradient(270deg,rgba(6,7,9,.84),rgba(6,7,9,.35));border:0;border-right:3px solid var(--ac);text-align:right;padding:26px 34px;max-width:min(92vw,440px);backdrop-filter:blur(3px)}
+#ov.plain{pointer-events:auto;background:rgba(0,0,0,.62)}
+#ov.plain .chips,#ov.plain #vw,#ov.plain .zm,#ov.plain .deco,#ov.plain .logo{display:none}
+.deco{position:fixed;inset:0;pointer-events:none}
+.bars::before,.bars::after{content:"";position:fixed;left:0;right:0;height:7vh;background:#000}
+.bars::before{top:0}.bars::after{bottom:0}
+.vig{background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.65) 100%)}
+.grain{opacity:.09;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");animation:gr .6s steps(3) infinite}
+@keyframes gr{0%{background-position:0 0}33%{background-position:-40px 30px}66%{background-position:30px -50px}100%{background-position:0 0}}
+#ov h1{font-size:clamp(38px,9vw,72px);line-height:1.15;background:linear-gradient(#fff1c2,#d99a2b 70%,#8a5a12);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:6px;filter:drop-shadow(0 3px 8px #000a)}
+.card small.logo{margin:0 0 6px;color:#b9c0c8;font-size:13px}
+.chips{display:flex;gap:8px;justify-content:flex-start;margin:4px 0 16px}
+.chips button,button.sec{background:rgba(20,22,26,.75);color:#e8e8e8;border:1px solid #4a5058;font-size:15px;padding:8px 16px}
+.chips button.on{background:var(--ac);color:#111;border-color:var(--ac)}
+button.sec{display:block;margin:10px 0 0 auto;font-size:14px}
+.zm{position:fixed;left:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px}
+.zm button{width:46px;height:46px;padding:0;border-radius:50%;font-size:22px;background:rgba(20,22,26,.75);color:#fff;border:1px solid #4a5058}
+#ov.plain .mo{display:none}
+#ov.menu{justify-content:flex-start;padding:0 5vw}
+#ov.menu .card{background:linear-gradient(270deg,rgba(6,7,9,.9),rgba(6,7,9,.55) 70%,rgba(6,7,9,.1));border:0;border-right:3px solid var(--ac);padding:2.4vh 2.6vw;max-width:min(94vw,460px);max-height:88vh;overflow:auto;text-align:right;animation:slidein .7s ease both}
+@keyframes slidein{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
+#ov h1{font-size:clamp(34px,13vh,80px)}
+.rule{height:2px;margin:6px 0 10px;background:linear-gradient(270deg,var(--ac),transparent)}
+.card small.logo{display:flex;align-items:center;gap:8px;margin:0 0 4px;color:#d9b36a;font-size:clamp(11px,2.4vh,14px)}
+.logo i{display:block;width:26px;height:1px;background:#d9b36a}
+.card p{font-size:clamp(12px,2.6vh,15px);margin:6px 0 12px}
+#go{display:block;width:100%;font-size:clamp(16px,3.6vh,22px);padding:1.4vh 20px;background:linear-gradient(#ffd27a,#d6902a);border-radius:6px;animation:pulse 2.2s infinite}
+#go:disabled{opacity:.6;animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(222,155,53,.55)}70%{box-shadow:0 0 0 16px rgba(222,155,53,0)}100%{box-shadow:0 0 0 0 rgba(222,155,53,0)}}
+.row2{display:flex;gap:8px;margin-top:10px}
+.row2 button.sec{flex:1;margin:0}
+.ghost{background:rgba(20,22,26,.6);color:#cfd5dc;border:1px solid #4a5058;font-size:13px;padding:7px 12px;pointer-events:auto}
+#fs{position:fixed;left:14px;top:calc(7vh + 10px)}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.pills span{font-size:11px;color:#c3c9d0;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);padding:3px 9px;border-radius:12px}
+.hint{position:fixed;left:50%;bottom:calc(7vh + 8px);transform:translateX(-50%);font-size:12px;color:#d5d9de;background:rgba(0,0,0,.4);padding:4px 14px;border-radius:14px;pointer-events:none;white-space:nowrap}
+.sweep{background:linear-gradient(105deg,transparent 40%,rgba(255,220,150,.07) 50%,transparent 60%);background-size:250% 100%;animation:sw 7s linear infinite}
+@keyframes sw{from{background-position:150% 0}to{background-position:-100% 0}}
+#rot{display:none;position:fixed;inset:0;z-index:20;background:#0b0c0e;color:#fff;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-size:20px;text-align:center;padding:20px}
+#rot b{font-size:56px;display:block;animation:tilt 2s ease-in-out infinite}
+#rot small{color:#8b929a;font-size:14px}
+@keyframes tilt{0%,100%{transform:rotate(0)}50%{transform:rotate(-90deg)}}
+@media (orientation:portrait) and (pointer:coarse){#rot{display:flex}}
+#bads{right:36px;bottom:222px;width:60px;height:60px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud">
+  <div class="top">
+    <div class="box"><span class="lb">الصحة</span><div class="bar"><i id="hpf"></i></div><b id="hpn">100</b></div>
+    <div class="box"><b id="tm">2:00</b></div>
+    <div class="box"><span class="lb">الإصابات</span><b id="kl">0</b></div>
+    <div class="box"><span class="lb">الأعداء</span><b id="en">0</b></div>
+  </div>
+  <canvas id="mm" width="140" height="140"></canvas>
+  <div id="xh"><i class="h l"></i><i class="h r"></i><i class="v t"></i><i class="v b"></i></div><div id="msg"></div>
+  <div id="rl"><i id="rlf"></i></div>
+  <div class="ammo"><span id="wn"></span><b id="am">30</b><small> / <span id="rs">90</span></small></div>
+  <div id="dmg"></div>
+  <div id="tc"><div id="lk"></div><div id="joy"><i id="knob"></i></div>
+    <button class="tb" id="bfire">إطلاق</button><button class="tb" id="bjump">قفز</button><button class="tb" id="bcrh">جلوس</button>
+    <button class="tb" id="brel">تلقيم</button><button class="tb" id="bsw">تبديل</button><button class="tb" id="bads">زوم</button><button class="tb" id="bpl">زرع القنبلة</button></div>
+</div>
+<div id="ov" class="menu">
+  <div class="deco bars"></div><div class="deco vig"></div><div class="deco grain"></div><div class="deco sweep"></div>
+  <button id="fs" class="mo ghost">⛶ شاشة كاملة</button>
+  <div class="card">
+    <small class="logo mo"><i></i>عملية إبطال القنبلة<i></i></small>
+    <h1 id="t1">ساحة الغبار</h1>
+    <div class="rule mo"></div>
+    <p id="t2">أقصِ جميع الأعداء قبل انتهاء الوقت، أو ازرع القنبلة في الموقع A أو B.</p>
+    <div class="chips mo" id="df"><button data-d="easy">سهل</button><button data-d="normal" class="on">متوسط</button><button data-d="hard">صعب</button></div>
+    <button id="go">ابدأ اللعب</button>
+    <div class="row2 mo"><button id="vw" class="sec">عرض الخريطة</button></div>
+    <div class="pills mo kb"><span>WASD حركة</span><span>الفأرة تصويب</span><span>R تلقيم</span><span>Shift مشي هادئ</span><span>C جلوس</span><span>Space قفز</span><span>E زرع القنبلة</span><span>كليك يمين زوم</span></div>
+    <small class="tn mo">عصا الحركة يساراً · اسحب للتصويب · الأزرار يميناً</small>
+  </div>
+  <div class="zm mo"><button id="zi">＋</button><button id="zo">－</button></div>
+  <div class="hint mo">اسحب للتدوير · قرّب بإصبعين أو بالعجلة</div>
+</div>
+<div id="rot"><b>📱</b>أدر الجوال إلى الوضع الأفقي<small>اللعبة مصممة للعرض بالعرض</small></div>
+<div id="load">جارٍ تحميل الخريطة الواقعية...</div>
+
+<script>
+(function(){
+  function show(m){
+    var l = document.getElementById("load"); if (!l) return;
+    l.style.flexDirection = "column"; l.style.textAlign = "center"; l.style.padding = "20px";
+    l.innerHTML = "تعذّر تشغيل اللعبة<small style='display:block;margin-top:12px;font-size:14px;color:#cfd5dc;direction:ltr'>" + String(m).replace(/</g,"&lt;") + "</small><small style='display:block;margin-top:12px;font-size:14px;color:#8b929a'>افتح الملف في Chrome مع اتصال بالإنترنت</small>";
+  }
+  addEventListener("error", function(e){ show(e.message || "error"); });
+  addEventListener("unhandledrejection", function(e){ show((e.reason && e.reason.message) || e.reason); });
+  setTimeout(function(){ var l = document.getElementById("load"); if (l) l.innerHTML = "التحميل بطيء...<small style='display:block;margin-top:12px;font-size:14px;color:#8b929a'>إذا بقيت الشاشة هكذا افتح الملف في Chrome مع إنترنت</small>"; }, 12000);
+})();
+</script>
+<script>if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) navigator.serviceWorker.register("sw.js");</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
+import {OrbitControls} from "three/addons/controls/OrbitControls.js";
+import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
+"use strict";
+/* =====================================================================
+   Dust Lite FPS — ملف واحد، Three.js (UMD) بدون ES Modules.
+   الهيكل: الإعدادات → الخريطة → اللاعب/السلاح → الأعداء → حلقة اللعبة.
+   ===================================================================== */
+
+/* ---------- الإعدادات: عدّل صعوبة الأعداء من هنا ---------- */
+const CFG = {
+  roundTime: 180,          // مدة الجولة بالثواني
+  enemyCount: 4,           // 3-5 مناسب
+  enemyAcc: 0.55,          // دقة الأعداء (0..1)، تقل مع المسافة
+  enemyFireDelay: [0.45, 0.9], // الفاصل بين الطلقات (أقل، أعلى)
+  enemyDmg: 7,             // ضرر الطلقة على اللاعب
+  enemyHP: 100,
+  enemySpeed: 3.2,
+  enemySight: 55,          // مدى الرؤية
+  enemyFov: 1.2            // نصف زاوية الرؤية (راديان)
+};
+
+/* ---------- نماذج 3D خارجية (GLB/GLTF) — اتركها فارغة لاستخدام الشخصيات المدمجة ---------- */
+const MODELS = {
+  enemies: [],        // مثال: ["models/char1.glb","models/char2.glb"] أو data:model/gltf-binary;base64,...
+  weapons: {},        // مثال: {rifle:"models/ak.glb", pistol:"models/pistol.glb"}
+  enemyHeight: 1.9,   // الطول المطلوب للشخصية (يُضبط تلقائياً)
+  enemyYaw: 0,        // لو النموذج ينظر لاتجاه خاطئ: Math.PI (180°) أو Math.PI/2
+  weaponYaw: {}       // مثال: {rifle: Math.PI/2} حتى تتجه الماسورة للأمام (-Z)
+};
+const ENEMY_TPL = [], WEAPON_TPL = {};
+
+/* ---------- الأسلحة: لإضافة سلاح أضف كائناً جديداً هنا (وزر رقم له) ---------- */
+const WEAPONS = {
+  rifle:  {name:"الرشاش",  dmg:34, head:2.5, rate:.10, mag:30, reserve:90, reload:1.8, spread:.010, kick:.012, auto:true,  color:0x2b2f33, len:.55, zoomFov:45},
+  pistol: {name:"المسدس", dmg:26, head:2.5, rate:.25, mag:12, reserve:36, reload:1.2, spread:.006, kick:.018, auto:false, color:0x3a3d42, len:.30, zoomFov:58}
+};
+for (const k in WEAPONS) WEAPONS[k].id = k;
+const SLOT = {Digit1:"rifle", Digit2:"pistol"};
+
+/* ---------- المشهد والكاميرا ---------- */
+const TOUCH = matchMedia("(pointer:coarse)").matches || "ontouchstart" in window;
+const $ = id => document.getElementById(id);
+const cv = $("cv");
+const renderer = new THREE.WebGLRenderer({canvas:cv, antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1.5 : 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(75, 1, .05, 700);
+camera.rotation.order = "YXZ"; scene.add(camera);
+function resize(){ renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize); resize();
+
+/* ===== الخريطة الواقعية (من cs_map_preview.html): خامات PBR + ظلال + سماء + ضباب ===== */
+function createMap(opts = {}) {
+  const T = THREE;
+  const MOBILE = typeof navigator !== 'undefined' && /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
+  const TEX = opts.texSize || (MOBILE ? 256 : 512);
+  const SHADOW = opts.shadowSize || 2048;
+  const REV = parseInt(T.REVISION, 10);
+  const group = new T.Group(); group.name = 'CSMap';
+  const colliders = [];
+
+  // ---------- deterministic random ----------
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const rnd = mulberry32(opts.seed || 7);
+
+  // ---------- tileable value noise ----------
+  function hash(i, j, s) { let h = Math.imul(i | 0, 374761393) + Math.imul(j | 0, 668265263) + Math.imul(s | 0, 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+  const gridCache = new Map();
+  function grid(px, py, s) { // random lattice, computed once per (px,py,seed)
+    const k = (px * 4096 + py) * 64 + s; let g = gridCache.get(k);
+    if (!g) { g = new Float32Array(px * py); for (let j = 0; j < py; j++) for (let i = 0; i < px; i++) g[j * px + i] = hash(i, j, s); gridCache.set(k, g); }
+    return g;
+  }
+  function vn2(u, v, px, py, s) {
+    const g = grid(px, py, s), x = u * px, y = v * py, xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const sx = xf * xf * (3 - 2 * xf), sy = yf * yf * (3 - 2 * yf);
+    const x0 = xi % px, x1 = (xi + 1) % px, y0 = (yi % py) * px, y1 = ((yi + 1) % py) * px;
+    const a = g[y0 + x0], b = g[y0 + x1], c = g[y1 + x0], d = g[y1 + x1];
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  }
+  const vn = (u, v, p, s) => vn2(u, v, p, p, s);
+  function fbm(u, v, p, oct, s) { let a = 0, amp = 0.5, tot = 0; for (let o = 0; o < oct; o++) { a += amp * vn(u, v, p << o, s + o); tot += amp; amp *= 0.5; } return a / tot; }
+  const mix = (a, b, t) => a + (b - a) * t;
+
+  function makeTex(fn) {
+    const S = TEX, c = document.createElement('canvas'), b = document.createElement('canvas');
+    c.width = c.height = b.width = b.height = S;
+    const cx = c.getContext('2d'), bx = b.getContext('2d'), id = cx.createImageData(S, S), ib = bx.createImageData(S, S);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const r = fn(x / S, y / S), i = (y * S + x) * 4, h = r[3] * 255;
+      id.data[i] = r[0]; id.data[i + 1] = r[1]; id.data[i + 2] = r[2]; id.data[i + 3] = 255;
+      ib.data[i] = ib.data[i + 1] = ib.data[i + 2] = h; ib.data[i + 3] = 255;
+    }
+    cx.putImageData(id, 0, 0); bx.putImageData(ib, 0, 0);
+    const map = new T.CanvasTexture(c), bump = new T.CanvasTexture(b);
+    for (const t of [map, bump]) { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; }
+    if (T.SRGBColorSpace) map.colorSpace = T.SRGBColorSpace; else map.encoding = T.sRGBEncoding;
+    return { map, bump };
+  }
+
+  // ---------- procedural textures ----------
+  const tSand = makeTex((u, v) => {
+    const n = fbm(u, v, 4, 5, 1), m = fbm(u, v, 32, 3, 2), sp = vn(u, v, 256, 3), w = vn2(u, v, 3, 40, 4);
+    let k = 0.82 + 0.34 * n + 0.14 * (m - 0.5) + 0.14 * (sp - 0.5) + 0.06 * (w - 0.5);
+    if (sp > 0.94) k *= 0.76;
+    return [216 * k, 190 * k, 144 * k, 0.45 * n + 0.35 * m + 0.2 * sp];
+  });
+  const tPlaster = makeTex((u, v) => {
+    const n = fbm(u, v, 3, 5, 4), st = vn2(u, v, 24, 2, 5), dirt = fbm(u, v, 6, 4, 6), sp = vn(u, v, 128, 7), bp = fbm(u, v, 5, 3, 8);
+    let k = 0.93 + 0.2 * n - 0.2 * Math.max(0, st - 0.55) * 1.6 - 0.12 * Math.max(0, dirt - 0.6);
+    k *= 0.95 + 0.1 * sp;
+    let c = [236 * k, 220 * k, 188 * k], h = 0.75 + 0.2 * sp;
+    if (bp > 0.68) {
+      const t = Math.min(1, (bp - 0.68) * 14), rows = 12, bw = 1 / 6, r = Math.floor(v * rows), off = (r % 2) * 0.5;
+      const bx = ((u + off * bw) / bw) % 1, by = (v * rows) % 1, mort = bx < 0.07 || by < 0.1;
+      const bk = 0.82 + 0.34 * vn(u, v, 64, 9), bc = mort ? [196, 182, 156] : [172 * bk, 100 * bk, 68 * bk];
+      c = [mix(c[0], bc[0], t), mix(c[1], bc[1], t), mix(c[2], bc[2], t)]; h = mix(h, mort ? 0.15 : 0.32, t);
+    }
+    return [c[0], c[1], c[2], h];
+  });
+  const tStone = makeTex((u, v) => {
+    const rows = 6, cols = 3, r = Math.floor(v * rows), off = (r % 2) * 0.5, cu = (u + off / cols) * cols, id = Math.floor(cu), fu = cu - id, fv = (v * rows) % 1;
+    const n = fbm(u, v, 8, 4, 10), per = 0.85 + 0.3 * hash(id, r, 11), edge = fu < 0.03 || fu > 0.97 || fv < 0.04 || fv > 0.96;
+    const k = per * (0.85 + 0.3 * n);
+    return edge ? [70, 64, 56, 0.1] : [196 * k, 184 * k, 160 * k, 0.5 + 0.4 * n];
+  });
+  const tBrick = makeTex((u, v) => {
+    const rows = 16, cols = 8, r = Math.floor(v * rows), off = (r % 2) * 0.5, cu = (u + off / cols) * cols, id = Math.floor(cu), fu = cu - id, fv = (v * rows) % 1;
+    const n = fbm(u, v, 16, 3, 12), k = (0.75 + 0.5 * hash(id, r, 13)) * (0.9 + 0.2 * n), mort = fu < 0.05 || fv < 0.1;
+    return mort ? [190, 180, 160, 0.1] : [160 * k, 92 * k, 66 * k, 0.5 + 0.3 * n];
+  });
+  const tWood = makeTex((u, v) => {
+    const pu = u * 8, id = Math.floor(pu), fu = pu - id, g = vn2(u + id * 0.13, v, 48, 3, 14), g2 = vn2(u, v, 160, 6, 15), gap = fu < 0.04 || fu > 0.96;
+    const k = (0.72 + 0.5 * g) * (0.9 + 0.2 * hash(id, 1, 16)) * (0.94 + 0.12 * g2);
+    return gap ? [34, 24, 14, 0.05] : [156 * k, 110 * k, 64 * k, 0.4 + 0.6 * g];
+  });
+  const tMetal = makeTex((u, v) => {
+    const rust = fbm(u, v, 8, 4, 17), s = vn(u, v, 128, 18), line = (v * 4) % 1 < 0.02;
+    const t = Math.max(0, Math.min(1, (rust - 0.5) * 5)), k = 0.9 + 0.2 * s;
+    return line ? [30, 30, 30, 0.1] : [mix(112, 150, t) * k, mix(120, 78, t) * k, mix(116, 40, t) * k, 0.5 + 0.3 * s];
+  });
+  const tConc = makeTex((u, v) => {
+    const n = fbm(u, v, 6, 5, 19), sp = vn(u, v, 200, 20), crack = Math.abs(vn(u, v, 5, 21) - 0.5) < 0.012;
+    const k = 0.82 + 0.3 * n + 0.1 * (sp - 0.5);
+    return crack ? [60, 58, 54, 0.05] : [158 * k, 154 * k, 146 * k, 0.5 * n + 0.5 * sp];
+  });
+
+  // ---------- materials ----------
+  function mk(t, tm, color, rough, bump) {
+    const m = new T.MeshStandardMaterial({ map: t.map, bumpMap: t.bump, bumpScale: bump == null ? 1.5 : bump, color: color == null ? 0xffffff : color, roughness: rough == null ? 0.95 : rough, metalness: 0 });
+    m.userData.tm = tm; return m;
+  }
+  const plain = (c, r, mt) => { const m = new T.MeshStandardMaterial({ color: c, roughness: r == null ? 0.9 : r, metalness: mt || 0 }); m.userData.tm = 4; return m; };
+  const M = {
+    sand: mk(tSand, 8, 0xffffff, 1, 2), concrete: mk(tConc, 4, 0xffffff, 0.95),
+    pA: mk(tPlaster, 4, 0xffffff), pB: mk(tPlaster, 4, 0xf4d6a6), pC: mk(tPlaster, 4, 0xe4c08c), pD: mk(tPlaster, 4, 0xdcd3c0),
+    stone: mk(tStone, 3, 0xffffff), brick: mk(tBrick, 2.5, 0xffffff),
+    wood: mk(tWood, 1.5, 0xffffff, 0.85), woodDark: mk(tWood, 1.5, 0x6a4a30, 0.85),
+    shutter: mk(tWood, 1.5, 0x3f6b6a, 0.85), metalBlue: mk(tMetal, 1, 0x48729c, 0.55), metalRed: mk(tMetal, 1, 0xa84030, 0.55),
+    metalRust: mk(tMetal, 1, 0xffffff, 0.6), metalDark: mk(tMetal, 1, 0x3a3a3a, 0.5), sandbag: mk(tConc, 1, 0xc7b184, 1, 1),
+    glass: plain(0x14181d, 0.12, 0.5), black: plain(0x101010, 0.8), clothA: plain(0xa8382a, 1), clothB: plain(0xe6dcc2, 1), tire: plain(0x1a1a1a, 0.9)
+  };
+  for (const k of ['sand']) M[k].userData.noCast = true;
+
+  // ---------- batched geometry (few draw calls) ----------
+  const batches = new Map();
+  const B = m => { if (!batches.has(m)) batches.set(m, { pos: [], nor: [], uv: [], idx: [] }); return batches.get(m); };
+  function box(mat, cx, cy, cz, w, h, d, o) {
+    o = o || {};
+    const b = B(mat), tm = mat.userData.tm || 4, hx = w / 2, hy = h / 2, hz = d / 2, rot = o.rot || 0, cs = Math.cos(rot), sn = Math.sin(rot);
+    const F = [
+      [1, 0, 0, [[hx, -hy, hz], [hx, -hy, -hz], [hx, hy, -hz], [hx, hy, hz]], 0],
+      [-1, 0, 0, [[-hx, -hy, -hz], [-hx, -hy, hz], [-hx, hy, hz], [-hx, hy, -hz]], 0],
+      [0, 0, 1, [[-hx, -hy, hz], [hx, -hy, hz], [hx, hy, hz], [-hx, hy, hz]], 1],
+      [0, 0, -1, [[hx, -hy, -hz], [-hx, -hy, -hz], [-hx, hy, -hz], [hx, hy, -hz]], 1],
+      [0, 1, 0, [[-hx, hy, hz], [hx, hy, hz], [hx, hy, -hz], [-hx, hy, -hz]], 2],
+      [0, -1, 0, [[-hx, -hy, -hz], [hx, -hy, -hz], [hx, -hy, hz], [-hx, -hy, hz]], 2]];
+    for (const f of F) {
+      const base = b.pos.length / 3, nx = f[0], ny = f[1], nz = f[2], kind = f[4];
+      for (const c of f[3]) {
+        const x = cx + c[0] * cs + c[2] * sn, y = cy + c[1], z = cz - c[0] * sn + c[2] * cs;
+        b.pos.push(x, y, z); b.nor.push(nx * cs + nz * sn, ny, -nx * sn + nz * cs);
+        b.uv.push((kind === 0 ? z : x) / tm, (kind === 2 ? z : y) / tm);
+      }
+      b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+    if (o.solid) {
+      const ex = Math.abs(hx * cs) + Math.abs(hz * sn), ez = Math.abs(hx * sn) + Math.abs(hz * cs);
+      colliders.push({ minX: cx - ex, maxX: cx + ex, minZ: cz - ez, maxZ: cz + ez, minY: cy - hy, maxY: cy + hy });
+    }
+  }
+  function cyl(mat, cx, cy, cz, r, h, o) {
+    o = o || {};
+    const b = B(mat), tm = mat.userData.tm || 1, seg = 16, axis = o.axis || 'y';
+    const tr = (x, y, z) => axis === 'x' ? [y, -x, z] : axis === 'z' ? [x, -z, y] : [x, y, z];
+    const put = (lx, ly, lz, nx, ny, nz, u, v) => {
+      const p = tr(lx, ly, lz), n = tr(nx, ny, nz);
+      b.pos.push(cx + p[0], cy + p[1], cz + p[2]); b.nor.push(n[0], n[1], n[2]); b.uv.push(u, v);
+    };
+    for (let i = 0; i <= seg; i++) {
+      const a = i / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), u = i / seg * 2 * Math.PI * r / tm;
+      put(r * c, -h / 2, r * s, c, 0, s, u, 0); put(r * c, h / 2, r * s, c, 0, s, u, h / tm);
+    }
+    for (let i = 0; i < seg; i++) { const a = i * 2; b.idx.push(a, a + 3, a + 1, a, a + 2, a + 3); }
+    for (const sgn of [1, -1]) {
+      const base = b.pos.length / 3; put(0, sgn * h / 2, 0, 0, sgn, 0, 0, 0);
+      for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2; put(r * Math.cos(a), sgn * h / 2, r * Math.sin(a), 0, sgn, 0, Math.cos(a) * r / tm, Math.sin(a) * r / tm); }
+      for (let i = 0; i < seg; i++) { if (sgn > 0) b.idx.push(base, base + 2 + i, base + 1 + i); else b.idx.push(base, base + 1 + i, base + 2 + i); }
+    }
+    if (o.solid) colliders.push({ minX: cx - r, maxX: cx + r, minZ: cz - r, maxZ: cz + r, minY: cy - h / 2, maxY: cy + h / 2 });
+  }
+  function slab(mat, x1, z1, x2, z2, th) { box(mat, (x1 + x2) / 2, (th || 0.04) / 2, (z1 + z2) / 2, x2 - x1, th || 0.04, z2 - z1); }
+
+  // ---------- wall decoration ----------
+  function onFace(f, fixed, a, y, w, h, depth, mat, off) {
+    const s = (f === 'e' || f === 's') ? 1 : -1, p = fixed + s * (depth / 2 + (off || 0));
+    if (f === 'e' || f === 'w') box(mat, p, y + h / 2, a, depth, h, w); else box(mat, a, y + h / 2, p, w, h, depth);
+  }
+  function windowAt(f, fx, a) {
+    onFace(f, fx, a, 4.0, 1.0, 1.6, 0.05, M.glass);
+    onFace(f, fx, a, 5.65, 1.5, 0.2, 0.18, M.stone); onFace(f, fx, a, 3.85, 1.5, 0.14, 0.28, M.stone);
+    onFace(f, fx, a - 0.58, 3.95, 0.1, 1.7, 0.1, M.stone); onFace(f, fx, a + 0.58, 3.95, 0.1, 1.7, 0.1, M.stone);
+    if (rnd() < 0.45) { onFace(f, fx, a - 0.88, 4.0, 0.5, 1.6, 0.07, M.shutter); onFace(f, fx, a + 0.88, 4.0, 0.5, 1.6, 0.07, M.shutter); }
+  }
+  function doorAt(f, fx, a) {
+    onFace(f, fx, a, 0, 1.5, 2.7, 0.05, M.glass);
+    onFace(f, fx, a, 2.7, 1.9, 0.25, 0.2, M.stone); onFace(f, fx, a - 0.85, 0, 0.14, 2.7, 0.14, M.woodDark); onFace(f, fx, a + 0.85, 0, 0.14, 2.7, 0.14, M.woodDark);
+    onFace(f, fx, a, 0, 2.0, 0.12, 0.7, M.stone);
+  }
+  function awningAt(f, fx, a) {
+    for (let i = 0; i < 6; i++) onFace(f, fx, a - 1.25 + i * 0.5, 3.0, 0.5, 0.06, 1.5, i % 2 ? M.clothB : M.clothA);
+    onFace(f, fx, a - 1.4, 0, 0.1, 3.0, 0.1, M.woodDark, 1.35); onFace(f, fx, a + 1.4, 0, 0.1, 3.0, 0.1, M.woodDark, 1.35);
+  }
+  function decorate(x1, z1, x2, z2, h) {
+    for (const [f, fx, a0, a1] of [['n', z1, x1, x2], ['s', z2, x1, x2], ['w', x1, z1, z2], ['e', x2, z1, z2]]) {
+      const L = a1 - a0; if (L < 5) continue;
+      const n = Math.floor(L / 6);
+      for (let i = 0; i < n; i++) {
+        const a = a0 + (i + 0.5) * L / n, r = rnd();
+        if (h >= 6 && r < 0.7) windowAt(f, fx, a); else if (r > 0.88) doorAt(f, fx, a);
+        if (rnd() < 0.22) awningAt(f, fx, a);
+      }
+      if (rnd() < 0.6) for (let t = a0 + 1; t < a1 - 1; t += 1.4) onFace(f, fx, t, h - 1.15, 0.18, 0.18, 0.8, M.woodDark);
+    }
+  }
+  function block(x1, z1, x2, z2, h, mat, o) {
+    const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2, w = x2 - x1, d = z2 - z1;
+    box(mat, cx, h / 2, cz, w, h, d, { solid: true });
+    box(M.stone, cx, 0.45, cz, w + 0.2, 0.9, d + 0.2);
+    box(mat, cx, h - 0.2, cz, w + 0.4, 0.4, d + 0.4); box(M.stone, cx, h - 0.45, cz, w + 0.3, 0.1, d + 0.3);
+    if (!(o && o.noDecor)) decorate(x1, z1, x2, z2, h);
+  }
+
+  // ---------- props ----------
+  function crate(x, z, s, rot, levels) {
+    s = s || 1.2; levels = levels || 1;
+    for (let i = 0; i < levels; i++) {
+      const y = s / 2 + i * s, r = (rot || 0) + i * 0.15;
+      box(M.wood, x, y, z, s, s, s, { rot: r, solid: true });
+      box(M.woodDark, x, y - s * 0.4, z, s + 0.05, 0.12, s + 0.05, { rot: r });
+      box(M.woodDark, x, y + s * 0.4, z, s + 0.05, 0.12, s + 0.05, { rot: r });
+    }
+  }
+  function barrel(x, z, mat) {
+    cyl(mat || M.metalBlue, x, 0.5, z, 0.3, 1.0, { solid: true });
+    cyl(M.metalDark, x, 0.25, z, 0.31, 0.05); cyl(M.metalDark, x, 0.75, z, 0.31, 0.05);
+  }
+  function sandbags(x, z, len, alongX, rows) {
+    for (let r = 0; r < (rows || 3); r++) for (let i = 0; i < len / 0.75; i++) {
+      const o = (r % 2) * 0.37, p = -len / 2 + i * 0.75 + o + 0.37;
+      const bx = alongX ? x + p : x, bz = alongX ? z : z + p;
+      box(M.sandbag, bx, 0.14 + r * 0.26, bz, alongX ? 0.72 : 0.45, 0.26, alongX ? 0.45 : 0.72, { solid: r === 0 && i === 0 ? false : false });
+    }
+    colliders.push({ minX: alongX ? x - len / 2 : x - 0.25, maxX: alongX ? x + len / 2 : x + 0.25, minZ: alongX ? z - 0.25 : z - len / 2, maxZ: alongX ? z + 0.25 : z + len / 2, minY: 0, maxY: 0.26 * (rows || 3) });
+  }
+  function car(x, z, rot, mat) {
+    box(mat, x, 0.75, z, 4.4, 0.9, 1.9, { rot, solid: true });
+    box(mat, x - 0.2 * Math.cos(rot), 1.5, z + 0.2 * Math.sin(rot), 2.2, 0.7, 1.7, { rot });
+    box(M.glass, x - 0.2 * Math.cos(rot), 1.5, z + 0.2 * Math.sin(rot), 2.25, 0.5, 1.74, { rot });
+    for (const dx of [-1.4, 1.4]) for (const dz of [-0.95, 0.95]) {
+      const wx = x + dx * Math.cos(rot) + dz * Math.sin(rot), wz = z - dx * Math.sin(rot) + dz * Math.cos(rot);
+      cyl(M.tire, wx, 0.36, wz, 0.36, 0.28, { axis: 'z' });
+    }
+  }
+  function platform(x1, z1, x2, z2, top, stepsFromX) { // solid platform + 0.5 m steps
+    box(M.stone, (x1 + x2) / 2, top / 2, (z1 + z2) / 2, x2 - x1, top, z2 - z1, { solid: true });
+    box(M.pC, (x1 + x2) / 2, top + 0.05, (z1 + z2) / 2, x2 - x1 + 0.1, 0.1, z2 - z1 + 0.1);
+    const n = Math.round(top / 0.5) - 1, dir = stepsFromX < (x1 + x2) / 2 ? -1 : 1, edge = dir < 0 ? x1 : x2;
+    for (let i = 0; i < n; i++) { const w = 0.9 * (n - i), xa = edge + dir * w, hh = 0.5 * (i + 1); const lo = Math.min(edge, xa), hi = Math.max(edge, xa); box(M.stone, (lo + hi) / 2, hh / 2, (z1 + z2) / 2, hi - lo, hh, z2 - z1, { solid: true }); }
+  }
+
+  // ================= LAYOUT =================
+  // ground (huge) + paved areas
+  box(M.sand, 0, -0.1, 0, 900, 0.2, 900);
+  slab(M.concrete, -22, 38, 22, 58); slab(M.concrete, -16, -58, 16, -44);
+  slab(M.concrete, 26, -40, 52, -16); slab(M.concrete, -52, -38, -26, -14);
+  slab(M.concrete, -3.2, -42, 3.2, 36, 0.03);
+
+  // buildings / walls (see plan comments in README)
+  const P = [M.pA, M.pB, M.pC, M.pD];
+  block(-60, -6, -34, 36, 9, M.pB);   // west big block (T side of B)
+  block(-22, -6, -4, 36, 8, M.pA);    // between tunnels and mid
+  block(4, -8, 22, 36, 8, M.pC);      // between mid and long A (short A lane runs north of it)
+  block(34, -6, 60, 36, 9, M.pA);     // east big block
+  block(-18, -42, -4, -30, 7, M.pD);  // mid-left (CT side)
+  block(-18, -22, -4, -6, 7, M.pB);   // mid-left (b window south side)
+  block(4, -42, 18, -16, 7, M.pA);    // mid-right (short A north side)
+  block(-20, -58, -18, -52, 6, M.pC); block(18, -58, 20, -52, 6, M.pC);
+  block(-62, -62, 62, -60, 12, M.pC); block(-62, 60, 62, 62, 12, M.pB);
+  block(-62, -60, -60, 60, 12, M.pA); block(60, -60, 62, 60, 12, M.pD);
+  block(-58, -58, -46, -48, 6.5, M.pC);   // B corner house
+  block(40, -58, 56, -52, 7, M.pB);       // A back wall house
+
+  // tunnels roof + wooden beams
+  box(M.stone, -28, 5.8, 4, 12, 1.2, 20, { solid: true });
+  for (let z = -4; z <= 14; z += 3) box(M.woodDark, -28, 5.05, z, 12, 0.3, 0.4);
+  // mid doors (open leaves + lintel) at z = -34
+  box(M.wood, 0, 4.9, -34, 9, 1.0, 0.6, { solid: true });
+  for (const s of [-1, 1]) { box(M.wood, s * 3.9, 2.0, -34, 0.14, 4.0, 3.8); box(M.metalDark, s * 3.82, 2.0, -34, 0.04, 0.3, 3.8); box(M.metalDark, s * 3.82, 1.0, -34, 0.04, 0.3, 3.8); box(M.metalDark, s * 3.82, 3.2, -34, 0.04, 0.3, 3.8); }
+
+  // --- T spawn ---
+  crate(-18, 54, 1.3, 0.2, 2); crate(-16.6, 54.3, 1.3, 0.1); crate(14, 52, 1.3, 0.4); crate(15.4, 52.2, 1.3, 0.2, 2); barrel(-20, 44); barrel(-19.2, 44.6, M.metalRed);
+  sandbags(8, 40, 6, true, 3); sandbags(-10, 40, 6, true, 3); car(36, 50, 0.25, M.metalRust);
+  // --- mid ---
+  crate(-2.2, 18, 1.2, 0, 1); crate(2.3, 4, 1.2, 0.3, 1); crate(-2.4, -14, 1.2, 0.1, 2); barrel(2.6, 22);
+  // --- tunnels ---
+  crate(-30, 24, 1.3, 0.3, 2); crate(-25.5, 8, 1.2, 0.1); crate(-31, 0, 1.2, 0.5, 1); barrel(-24, 14, M.metalRed); barrel(-24, 14.8);
+  // --- long A ---
+  car(26, 14, 1.2, M.metalRust); crate(23.5, 26, 1.3, 0.2, 2); crate(33, 4, 1.4, 0.4, 1); barrel(33.2, -2); sandbags(24.5, 30, 4, true, 3);
+  // --- short A / window lanes ---
+  crate(12, -14, 1.2, 0.2, 1); crate(-10, -24.4, 1.2, 0.3, 1);
+  // --- A site ---
+  crate(44, -20, 1.4, 0.3, 2); crate(45.5, -20.4, 1.4, 0.1); crate(44.6, -21.9, 1.4, 0.4); crate(22.5, -25, 1.3, 0.2); crate(23.9, -25, 1.3, 0.5, 2);
+  platform(50, -44, 58, -36, 2.0, 49.0); crate(54, -48, 1.3, 0.2, 2); barrel(26, -50); barrel(26.8, -50.4, M.metalRed); crate(24, -30, 1.2, 0.3, 1); sandbags(38, -12, 7, true, 3);
+  // --- B site ---
+  crate(-30, -20, 1.4, 0.2, 2); crate(-28.4, -20.3, 1.4, 0.4); crate(-30.4, -18.7, 1.4, 0.1, 1); crate(-44, -14, 1.3, 0.3, 2);
+  platform(-58, -34, -50, -26, 2.0, -49.0); crate(-40, -46, 1.3, 0.2, 2); crate(-38.5, -46.4, 1.3, 0.3); barrel(-24, -48); barrel(-24.8, -48.5, M.metalRed); sandbags(-36, -10, 7, true, 3);
+  // --- CT spawn ---
+  crate(-15.5, -56.5, 1.3, 0.2, 2); crate(15, -56.5, 1.3, 0.4); crate(13.6, -56.8, 1.3, 0.2, 2); barrel(3, -57.4); barrel(3.8, -57.2, M.metalRed); sandbags(-6, -46, 6, true, 3);
+
+  // distant skyline (haze-blended)
+  for (let i = 0; i < 70; i++) {
+    const a = rnd() * Math.PI * 2, d = 92 + rnd() * 90, w = 8 + rnd() * 18, h = 8 + rnd() * 26, dd = 8 + rnd() * 16;
+    box(P[(rnd() * 4) | 0], Math.cos(a) * d, h / 2, Math.sin(a) * d, w, h, dd);
+  }
+
+  // ---------- build meshes ----------
+  batches.forEach((b, mat) => {
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(b.pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(b.nor, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(b.uv, 2));
+    g.setIndex(new T.BufferAttribute(new Uint32Array(b.idx), 1));
+    const m = new T.Mesh(g, mat); m.castShadow = !mat.userData.noCast; m.receiveShadow = true; m.frustumCulled = false; group.add(m);
+  });
+
+  // site letters painted on the ground
+  function letter(ch, x, z) {
+    const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+    g.strokeStyle = 'rgba(235,190,50,0.85)'; g.lineWidth = 14; g.setLineDash([40, 26]); g.beginPath(); g.arc(256, 256, 230, 0, 7); g.stroke(); g.setLineDash([]);
+    g.fillStyle = 'rgba(235,190,50,0.88)'; g.font = 'bold 340px Impact, Arial Black, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, 256, 272);
+    const id = g.getImageData(0, 0, 512, 512); for (let i = 0; i < id.data.length; i += 4) if (rnd() < 0.12) id.data[i + 3] *= 0.35; g.putImageData(id, 0, 0);
+    const t = new T.CanvasTexture(c); if (T.SRGBColorSpace) t.colorSpace = T.SRGBColorSpace; else t.encoding = T.sRGBEncoding;
+    const m = new T.Mesh(new T.PlaneGeometry(11, 11), new T.MeshStandardMaterial({ map: t, transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.06, z); m.receiveShadow = true; group.add(m);
+  }
+  letter('A', 38, -30); letter('B', -38, -26);
+
+  // ---------- gameplay data ----------
+  const spawns = { T: [], CT: [] };
+  for (let i = 0; i < 10; i++) { spawns.T.push({ x: -12 + (i % 5) * 6, z: 50 + Math.floor(i / 5) * 4, yaw: 0 }); spawns.CT.push({ x: -12 + (i % 5) * 6, z: -52 - Math.floor(i / 5) * 3, yaw: Math.PI }); }
+  const sites = { A: { x: 38, z: -30, r: 6 }, B: { x: -38, z: -26, r: 6 } };
+  const P2 = (a) => a.map(p => ({ x: p[0], z: p[1] }));
+  const routes = {
+    mid: P2([[0, 50], [0, 30], [0, 5], [0, -20], [0, -38], [0, -50]]),
+    longA: P2([[28, 50], [28, 34], [28, 5], [28, -8], [36, -24], [38, -30]]),
+    tunnelsB: P2([[-28, 50], [-28, 34], [-28, 5], [-28, -8], [-36, -24], [-38, -26]]),
+    shortA: P2([[0, 20], [0, -12], [10, -12], [22, -12], [34, -24], [38, -30]]),
+    window: P2([[0, -10], [0, -26], [-10, -26], [-24, -26], [-36, -28]]),
+    ctToA: P2([[0, -50], [10, -47], [26, -47], [38, -34], [38, -30]]),
+    ctToB: P2([[0, -50], [-10, -47], [-26, -47], [-38, -30], [-38, -26]])
+  };
+
+  function collide(pos, r, height) {
+    height = height == null ? 1.8 : height;
+    for (const c of colliders) {
+      if (pos.y + height <= c.minY + 0.01 || pos.y + 0.5 >= c.maxY) continue;
+      const nx = Math.max(c.minX, Math.min(pos.x, c.maxX)), nz = Math.max(c.minZ, Math.min(pos.z, c.maxZ)), dx = pos.x - nx, dz = pos.z - nz, d2 = dx * dx + dz * dz;
+      if (d2 >= r * r) continue;
+      if (d2 > 1e-8) { const d = Math.sqrt(d2), p = r - d; pos.x += dx / d * p; pos.z += dz / d * p; }
+      else { const l = pos.x - c.minX, rr = c.maxX - pos.x, t = pos.z - c.minZ, bt = c.maxZ - pos.z, m = Math.min(l, rr, t, bt); if (m === l) pos.x = c.minX - r; else if (m === rr) pos.x = c.maxX + r; else if (m === t) pos.z = c.minZ - r; else pos.z = c.maxZ + r; }
+    }
+    return pos;
+  }
+  function groundAt(x, z, y, r) {
+    r = r == null ? 0.3 : r; let g = 0;
+    for (const c of colliders) if (c.minY <= 0.1 && x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r && c.maxY <= (y || 0) + 0.6) g = Math.max(g, c.maxY);
+    return g;
+  }
+  function rayBlocked(a, b) {
+    const o = [a.x, a.y, a.z], d = [b.x - a.x, b.y - a.y, b.z - a.z];
+    for (const c of colliders) {
+      if (c.maxY < 0.3) continue;
+      const mn = [c.minX, c.minY, c.minZ], mxs = [c.maxX, c.maxY, c.maxZ]; let t0 = 0, t1 = 1, hit = true;
+      for (let i = 0; i < 3 && hit; i++) {
+        if (Math.abs(d[i]) < 1e-9) { if (o[i] < mn[i] || o[i] > mxs[i]) hit = false; }
+        else { let ta = (mn[i] - o[i]) / d[i], tb = (mxs[i] - o[i]) / d[i]; if (ta > tb) { const t = ta; ta = tb; tb = t; } t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) hit = false; }
+      }
+      if (hit) return true;
+    }
+    return false;
+  }
+  function drawMinimap(ctx, w, h, ents) {
+    const sx = w / 124, sz = h / 124, X = x => (x + 62) * sx, Z = z => (z + 62) * sz;
+    ctx.fillStyle = '#1b1812'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#6f6350';
+    for (const c of colliders) if (c.minY < 0.5 && c.maxY > 3) ctx.fillRect(X(c.minX), Z(c.minZ), (c.maxX - c.minX) * sx, (c.maxZ - c.minZ) * sz);
+    ctx.fillStyle = '#c9a43a'; ctx.font = 'bold ' + Math.round(w / 9) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('A', X(sites.A.x), Z(sites.A.z)); ctx.fillText('B', X(sites.B.x), Z(sites.B.z));
+    for (const e of ents || []) { ctx.fillStyle = e.color || '#4fd1ff'; ctx.beginPath(); ctx.arc(X(e.x), Z(e.z), Math.max(2.5, w / 60), 0, 7); ctx.fill(); }
+  }
+
+  // ---------- sky, light, fog ----------
+  function setup(scene, renderer) {
+    const sunDir = new T.Vector3(0.55, 0.7, 0.38).normalize(), fogCol = 0xe2d2b0;
+    scene.fog = new T.Fog(fogCol, 70, 300);
+    scene.add(group);
+    const sky = new T.Mesh(new T.SphereGeometry(450, 32, 16), new T.ShaderMaterial({
+      side: T.BackSide, depthWrite: false, fog: false,
+      uniforms: { sunDir: { value: sunDir } },
+      vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: 'varying vec3 vD; uniform vec3 sunDir; void main(){ float h = clamp(vD.y,0.0,1.0); vec3 top = vec3(0.30,0.52,0.86); vec3 hor = vec3(0.89,0.82,0.69); vec3 col = mix(hor, top, pow(h,0.55)); if(vD.y<0.0) col = hor*0.9; float s = max(dot(vD, sunDir),0.0); col += vec3(1.0,0.88,0.62)*(pow(s,600.0)*3.0 + pow(s,12.0)*0.22); gl_FragColor = vec4(col,1.0); }'
+    }));
+    sky.renderOrder = -10; sky.frustumCulled = false; group.add(sky);
+    const modern = REV >= 155, sun = new T.DirectionalLight(0xfff0d2, modern ? 3.4 : 1.15);
+    sun.position.copy(sunDir).multiplyScalar(160); sun.castShadow = true;
+    sun.shadow.mapSize.set(SHADOW, SHADOW); const sc = sun.shadow.camera; sc.left = sc.bottom = -88; sc.right = sc.top = 88; sc.near = 20; sc.far = 340;
+    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06; group.add(sun, sun.target);
+    group.add(new T.HemisphereLight(0xbcd7ff, 0xb89868, modern ? 1.5 : 0.62));
+    if (renderer) {
+      renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+      renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+      if (T.SRGBColorSpace) renderer.outputColorSpace = T.SRGBColorSpace; else renderer.outputEncoding = T.sRGBEncoding;
+    }
+  }
+
+  return { group, setup, colliders, spawns, sites, routes, collide, groundAt, rayBlocked, drawMinimap, bounds: { min: -60, max: 60 } };
+}
+
+const MAPI = createMap({shadowSize: TOUCH ? 1024 : 2048});
+MAPI.setup(scene, renderer);
+// مسارات دورية للأعداء: الأجزاء البعيدة عن نقطة ظهور اللاعب فقط
+const PATROLS = {};
+for (const k in MAPI.routes){ const pts = MAPI.routes[k].filter(p => p.z <= 30); if (pts.length >= 2) PATROLS[k] = pts; }
+
+/* ---------- فيزياء: مصادمات الخريطة (collide / groundAt / rayBlocked) ---------- */
+const tmp = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
+function move(o,dx,dz,r,fy=0){
+  tmp.set(o.x+dx, fy, o.z+dz); MAPI.collide(tmp, r, 1.8);
+  o.x = Math.max(-59, Math.min(59, tmp.x)); o.z = Math.max(-59, Math.min(59, tmp.z));
+}
+function losEye(ax,ay,az,bx,by,bz){ _a.set(ax,ay,az); _b.set(bx,by,bz); return !MAPI.rayBlocked(_a,_b); }
+const rnd = (a,b) => a + Math.random()*(b-a);
+const angDiff = (a,b) => ((a-b+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;
+
+/* ---------- الصوت (Web Audio API) ---------- */
+let AC, NB;
+function audio(){
+  if (AC){ AC.resume(); return; }
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  NB = AC.createBuffer(1, AC.sampleRate*.4, AC.sampleRate);
+  const d = NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random()*2-1;
+}
+function sfx(kind, vol=1){
+  if (!AC) return;
+  const t = AC.currentTime, g = AC.createGain(); g.connect(AC.destination);
+  if (kind === "shot" || kind === "eshot"){
+    const n = AC.createBufferSource(); n.buffer = NB;
+    const f = AC.createBiquadFilter(); f.type = "lowpass";
+    f.frequency.setValueAtTime(kind === "shot" ? 5000 : 2500, t); f.frequency.exponentialRampToValueAtTime(300, t+.15);
+    n.connect(f); f.connect(g);
+    g.gain.setValueAtTime(.5*vol, t); g.gain.exponentialRampToValueAtTime(.001, t+.18);
+    n.start(t); n.stop(t+.2);
+  } else {
+    const o = AC.createOscillator(), P = {click:["square",900,.05], hit:["sine",1500,.06], hurt:["sawtooth",120,.2], plant:["sine",600,.12]}[kind];
+    o.type = P[0]; o.frequency.value = P[1]; o.connect(g);
+    g.gain.setValueAtTime(.2, t); g.gain.exponentialRampToValueAtTime(.001, t+P[2]);
+    o.start(t); o.stop(t+P[2]);
+  }
+}
+
+/* ---------- حالة اللعبة واللاعب ---------- */
+let state = "menu";                     // menu | play | pause | over
+let locked = false, noLock = false, down = false, fired = false;
+const K = {};                           // المفاتيح المضغوطة
+const P = {x:0,y:1.7,z:0,vx:0,vz:0,h:1.7,fy:0,vy:0,g:true,yaw:0,pitch:0,hp:100,kills:0};
+let weapon = WEAPONS.rifle, inv = {}, cd = 0, reloading = false, rt = 0, kick = 0, flashT = 0;
+let ads = false, adsT = 0, sprMul = 1, lastW = "pistol", timeLeft = 0, enemies = [], tr = [], planted = false, plantT = 0, bomb = null, msgT = 0, bobT = 0, moving = false;
+
+/* ---------- نموذج السلاح (View Model بسيط من BoxGeometry) ---------- */
+const vm = new THREE.Group(); camera.add(vm);
+let flash;
+function vmModel(w){                                  // سلاح GLB: تحجيم وتمركز تلقائي
+  const h = new THREE.Group(); h.add(SkeletonUtils.clone(WEAPON_TPL[w.id]));
+  h.rotation.y = MODELS.weaponYaw[w.id] || 0; h.updateMatrixWorld(true);
+  let b = new THREE.Box3().setFromObject(h);
+  h.scale.setScalar(w.len*1.6/((b.max.z-b.min.z) || 1)); h.updateMatrixWorld(true);
+  b = new THREE.Box3().setFromObject(h);
+  h.position.set(-(b.min.x+b.max.x)/2, -(b.min.y+b.max.y)/2, -b.max.z);
+  return h;
+}
+function buildVM(){
+  vm.clear();
+  const w = weapon, mt = new THREE.MeshLambertMaterial({color:w.color});
+  const bx = (sx,sy,sz,x,y,z,c) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz), c ? new THREE.MeshLambertMaterial({color:c}) : mt);
+    m.position.set(x,y,z); vm.add(m);
+  };
+  if (WEAPON_TPL[w.id]) vm.add(vmModel(w)); else {
+  bx(.07,.09,w.len,0,0,-w.len/2);                 // الجسم
+  bx(.04,.04,w.len*.6,0,.01,-w.len*1.3);          // الماسورة
+  bx(.06,.16,.07,0,-.12,-w.len*.4,0x1a1a1a);      // المخزن
+  bx(.06,.12,.08,0,-.1,0,0x4a3b2a);               // المقبض
+  }
+  flash = new THREE.Mesh(new THREE.PlaneGeometry(.3,.3), new THREE.MeshBasicMaterial({color:0xffcc55, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide}));
+  flash.position.set(0,.01,-w.len*1.65); flash.visible = false; vm.add(flash);
+}
+function setWeapon(id){
+  if (!WEAPONS[id] || WEAPONS[id] === weapon) return;
+  lastW = weapon.id; weapon = WEAPONS[id]; ads = false; reloading = false; $("rl").style.display = "none"; buildVM();
+}
+
+/* ---------- الإطلاق (Raycaster) والتلقيم ---------- */
+const ray = new THREE.Raycaster(); ray.far = 120;
+function shoot(){
+  const s = inv[weapon.id];
+  if (reloading) return;
+  if (s.ammo <= 0){ startReload(); return; }
+  s.ammo--; cd = weapon.rate; fired = true;
+  const sp = weapon.spread * sprMul;
+  camera.updateMatrixWorld();
+  ray.setFromCamera(new THREE.Vector2(rnd(-sp,sp), rnd(-sp,sp)), camera);
+  const targets = [];
+  for (const e of enemies) if (e.alive) targets.push(...e.hit);
+  const h = ray.intersectObjects(targets, false)[0];
+  if (h && !MAPI.rayBlocked(ray.ray.origin, h.point)){                 // الجدران تحجب الرصاص
+    const u = h.object.userData;
+    damageEnemy(u.enemy, weapon.dmg * (u.head ? weapon.head : 1));
+    $("xh").classList.add("hit"); setTimeout(() => $("xh").classList.remove("hit"), 100); sfx("hit");
+  }
+  sfx("shot");
+  kick = .06; flashT = .05; P.pitch += weapon.kick; P.yaw += rnd(-.004,.004);   // ارتداد
+  if (s.ammo <= 0) startReload();
+}
+function startReload(){
+  const s = inv[weapon.id];
+  if (reloading || s.ammo >= weapon.mag || s.res <= 0) return;
+  reloading = true; rt = 0; $("rl").style.display = "block"; sfx("click");
+}
+
+/* ---------- الأعداء (Bots) ---------- */
+/* ===== الشخصية من character_preview.html ===== */
+function createCharacter(opts = {}) {
+  const T = THREE;
+  const C = Object.assign({
+    skin: 0xffd9b0, hair: 0x15151a, shirt: 0xe3262b, white: 0xffffff,
+    pants: 0x4a4a50, pantsDark: 0x303035, shoe: 0x202024, sole: 0xf4f4f4, line: 0x000000
+  }, opts.colors || {});
+  const outlineOn = opts.outline !== false;
+  const standard = !!opts.standardMaterial;           // GLB export mode
+  const hex = c => '#' + new T.Color(c).getHexString();
+
+  const ramp = new T.DataTexture(new Uint8Array([115,115,115,255, 190,190,190,255, 255,255,255,255]), 3, 1, T.RGBAFormat);
+  ramp.minFilter = ramp.magFilter = T.NearestFilter; ramp.needsUpdate = true;
+
+  const root = new T.Group(); root.name = 'Character';
+  const body = new T.Group(); body.name = 'body'; body.scale.setScalar(0.88); root.add(body);
+
+  // ---------- helpers ----------
+  const mat = (c, map) => standard
+    ? new T.MeshStandardMaterial({ color: map ? 0xffffff : c, map: map || null, roughness: 1, metalness: 0 })
+    : new T.MeshToonMaterial({ color: map ? 0xffffff : c, map: map || null, gradientMap: ramp });
+
+  const outCache = {};
+  function outlineMat(th) {
+    const k = th.toFixed(4);
+    return outCache[k] || (outCache[k] = new T.ShaderMaterial({
+      uniforms: { t: { value: th } },
+      vertexShader: 'uniform float t; void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * t, 1.0); }',
+      fragmentShader: 'void main(){ gl_FragColor = vec4(0.03,0.02,0.03,1.0); }',
+      side: T.BackSide
+    }));
+  }
+  // o.outline: 'normal' (default, smooth meshes) | 'scale' (boxes) | false
+  function mesh(geo, color, o = {}) {
+    const m = new T.Mesh(geo, o.material || mat(color, o.map));
+    m.castShadow = true;
+    if (outlineOn && o.outline !== false) {
+      const ol = new T.Mesh(geo, o.outline === 'scale'
+        ? new T.MeshBasicMaterial({ color: C.line, side: T.BackSide }) : outlineMat(o.th || 0.0065));
+      if (o.outline === 'scale') ol.scale.setScalar(o.thick || 1.1);
+      ol.name = 'outline'; m.add(ol);
+    }
+    return m;
+  }
+  function put(parent, m, x = 0, y = 0, z = 0) { m.position.set(x, y, z); parent.add(m); return m; }
+  function profile(pts, v) { // pts [[key,val]...] ascending key, cosine-smooth
+    if (v <= pts[0][0]) return pts[0][1];
+    for (let i = 0; i < pts.length - 1; i++) {
+      if (v <= pts[i + 1][0]) {
+        const f = (v - pts[i][0]) / (pts[i + 1][0] - pts[i][0]);
+        const s = (1 - Math.cos(Math.PI * f)) / 2;
+        return pts[i][1] + (pts[i + 1][1] - pts[i][1]) * s;
+      }
+    }
+    return pts[pts.length - 1][1];
+  }
+  function lathe(pts, y0, y1, n, seg) {
+    const p = [];
+    for (let i = 0; i <= n; i++) { const y = y0 + (y1 - y0) * i / n; p.push(new T.Vector2(Math.max(profile(pts, y), 0.0001), y)); }
+    return new T.LatheGeometry(p, seg);
+  }
+  function capsuleGeo(r0, r1, len, seg = 16) { // top radius r0, bottom r1, runs y=+len/2 .. -len/2
+    const pts = [];
+    for (let i = 0; i <= 6; i++) { const a = -Math.PI / 2 + i * (Math.PI / 2) / 6; pts.push(new T.Vector2(Math.max(r1 * Math.cos(a), 0.0001), -len / 2 + r1 * Math.sin(a))); }
+    for (let i = 1; i <= 6; i++) { const a = i * (Math.PI / 2) / 6; pts.push(new T.Vector2(Math.max(r0 * Math.cos(a), 0.0001), len / 2 + r0 * Math.sin(a))); }
+    return new T.LatheGeometry(pts, seg);
+  }
+  function canvasTex(w, h, draw) {
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    draw(cv.getContext('2d'), w, h);
+    const t = new T.CanvasTexture(cv); t.anisotropy = 8; t.colorSpace = T.SRGBColorSpace; return t;
+  }
+
+  // ================= TORSO (shirt with raglan texture) =================
+  const torso = new T.Group(); torso.name = 'torso'; body.add(torso);
+  const shirtTex = canvasTex(1024, 512, (g, W, H) => {
+    g.fillStyle = hex(C.shirt); g.fillRect(0, 0, W, H);
+    const Y0 = 0.94, Y1 = 1.5;
+    const X = phi => phi / (Math.PI * 2) * W, Y = y => (1 - (y - Y0) / (Y1 - Y0)) * H;
+    const poly = [[-0.85, 0.93], [-0.85, 1.3], [-0.3, 1.5], [0.3, 1.5], [0.85, 1.3], [0.85, 0.93]];
+    for (const off of [0, Math.PI * 2, Math.PI, -Math.PI, Math.PI * 3]) {
+      g.beginPath();
+      poly.forEach(([ph, y], i) => { const x = X(ph + off), yy = Y(y); i ? g.lineTo(x, yy) : g.moveTo(x, yy); });
+      g.closePath(); g.fillStyle = hex(C.white); g.fill();
+      g.lineWidth = 4; g.strokeStyle = '#2a0808'; g.stroke();
+    }
+    g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, H - 10, W, 10); // hem
+  });
+  const shirtGeo = lathe([[0.94, 0.188], [1.05, 0.182], [1.18, 0.2], [1.3, 0.212], [1.38, 0.2], [1.44, 0.14], [1.48, 0.078], [1.5, 0.06]], 0.94, 1.5, 28, 64);
+  const shirt = mesh(shirtGeo, C.shirt, { map: shirtTex }); shirt.scale.z = 0.58; torso.add(shirt);
+  const collar = mesh(new T.TorusGeometry(0.066, 0.02, 10, 28), C.shirt, { outline: false });
+  collar.rotation.x = Math.PI / 2; collar.scale.set(1, 1, 0.9); put(torso, collar, 0, 1.495, 0);
+  const neck = mesh(new T.CylinderGeometry(0.046, 0.052, 0.14, 16), C.skin); neck.scale.z = 0.9; put(torso, neck, 0, 1.5, 0);
+
+  // ================= WAIST / HIPS =================
+  const waist = new T.Group(); waist.scale.z = 0.6; body.add(waist);
+  put(waist, mesh(new T.CylinderGeometry(0.19, 0.2, 0.12, 28), C.pants), 0, 0.93, 0);
+  const hips = mesh(new T.SphereGeometry(0.2, 22, 14), C.pants); hips.scale.set(1, 0.55, 0.95); put(waist, hips, 0, 0.9, 0);
+
+  // ================= LEGS (baggy, with folds) =================
+  const legs = {};
+  const legPts = [[-0.85, 0.17], [-0.78, 0.162], [-0.62, 0.14], [-0.45, 0.127], [-0.2, 0.131], [0, 0.122]];
+  for (const s of [1, -1]) {
+    const leg = new T.Group(); leg.position.set(s * 0.105, 0.97, 0); body.add(leg);
+    const lg = lathe(legPts, -0.85, 0, 26, 40);
+    const pa = lg.attributes.position;
+    for (let i = 0; i < pa.count; i++) {              // wrinkles near the cuff
+      const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i);
+      if (y < -0.5) {
+        const k = Math.min(1, (-0.5 - y) / 0.25), ang = Math.atan2(x, z);
+        const f = 1 + 0.07 * k * Math.sin(ang * 4 + y * 38) + 0.03 * k * Math.sin(ang * 7 - y * 25);
+        pa.setX(i, x * f); pa.setZ(i, z * f);
+      }
+    }
+    put(leg, mesh(lg, C.pants), 0, 0, 0);
+    // cargo pocket (flap + button)
+    const pk = mesh(new T.BoxGeometry(0.045, 0.17, 0.13), C.pantsDark, { outline: 'scale', thick: 1.12 }); put(leg, pk, s * 0.14, -0.3, 0.02);
+    put(leg, mesh(new T.SphereGeometry(0.012, 8, 8), 0x888890, { outline: false }), s * 0.166, -0.25, 0.03);
+    // sneaker
+    const shoe = mesh(new T.SphereGeometry(0.1, 20, 14), C.shoe); shoe.scale.set(1, 0.62, 1.9); put(leg, shoe, 0, -0.9, 0.07);
+    const sole = mesh(new T.SphereGeometry(0.1, 20, 12), C.sole, { th: 0.005 }); sole.scale.set(1.06, 0.24, 2.0); put(leg, sole, 0, -0.945, 0.075);
+    leg.name = s > 0 ? 'legR' : 'legL'; legs[s] = leg;
+  }
+
+  // ================= ARMS =================
+  const arms = {}, elbows = {};
+  const sleeveGeo = lathe([[-0.16, 0.088], [-0.1, 0.08], [0, 0.07]], -0.16, 0, 8, 28);
+  for (const s of [1, -1]) {
+    const arm = new T.Group(); arm.position.set(s * 0.23, 1.42, 0); body.add(arm);
+    put(arm, mesh(new T.SphereGeometry(0.075, 16, 12), C.shirt, { outline: false }), 0, 0, 0);
+    put(arm, mesh(capsuleGeo(0.04, 0.034, 0.28), C.skin), 0, -0.14, 0);
+    const sl = mesh(sleeveGeo, C.shirt); sl.material.side = T.DoubleSide; put(arm, sl, 0, 0, 0);
+    const elbow = new T.Group(); elbow.position.set(0, -0.3, 0); arm.add(elbow);
+    put(elbow, mesh(capsuleGeo(0.036, 0.029, 0.24), C.skin), 0, -0.13, 0);
+    const fist = new T.Group(); fist.position.set(0, -0.31, 0); elbow.add(fist);
+    const palm = mesh(new T.SphereGeometry(0.047, 16, 12), C.skin); palm.scale.set(1.05, 1.0, 0.95); put(fist, palm, 0, 0, 0);
+    for (let i = 0; i < 4; i++) put(fist, mesh(new T.SphereGeometry(0.02, 10, 8), C.skin, { th: 0.004 }), -s * 0.033, -0.012, -0.03 + i * 0.02);
+    const thumb = mesh(new T.SphereGeometry(0.02, 10, 8), C.skin, { th: 0.004 }); thumb.scale.set(1, 1.5, 1); put(fist, thumb, -s * 0.018, 0.035, 0.036);
+    arm.name = s > 0 ? 'armR' : 'armL'; arms[s] = arm; elbows[s] = elbow;
+  }
+
+  // ================= HEAD =================
+  const head = new T.Group(); head.name = 'head'; head.position.set(0, 1.5, 0); body.add(head);
+  const HC = 0.28, R = 0.26;
+  const skull = mesh(new T.SphereGeometry(R, 40, 30), C.skin, { th: 0.007 });
+  skull.scale.set(1, 1.02, 0.95); put(head, skull, 0, HC, 0);
+  const chin = mesh(new T.SphereGeometry(0.1, 18, 12), C.skin, { th: 0.006 });
+  chin.scale.set(1.15, 0.8, 0.9); put(head, chin, 0, HC - 0.2, 0.055);
+  for (const s of [1, -1]) {
+    const ear = mesh(new T.SphereGeometry(0.045, 12, 10), C.skin, { th: 0.005 }); ear.scale.set(0.5, 1, 0.8);
+    put(head, ear, s * 0.256, HC - 0.03, -0.01);
+  }
+
+  // ---- painted anime face (patch of sphere in front of the skull) ----
+  const PHI0 = Math.PI / 2 - 0.95, PHL = 1.9, TH0 = 1.1, THL = 1.4;
+  const faceTex = canvasTex(1024, 768, (g, W, H) => {
+    const px = phi => (phi - PHI0) / PHL * W, py = th => (th - TH0) / THL * H;
+    const cxm = W / 2, eyeY = py(1.72), dx = 0.40 / PHL * W;
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    // blush
+    for (const s of [-1, 1]) {
+      const gr = g.createRadialGradient(cxm + s * 285, py(2.05), 5, cxm + s * 285, py(2.05), 70);
+      gr.addColorStop(0, 'rgba(255,110,120,0.45)'); gr.addColorStop(1, 'rgba(255,110,120,0)');
+      g.fillStyle = gr; g.save(); g.translate(0, 0); g.beginPath(); g.ellipse(cxm + s * 285, py(2.05), 75, 38, 0, 0, 7); g.fill(); g.restore();
+    }
+    for (const s of [-1, 1]) {
+      const cx = cxm + s * dx;
+      // lens tint
+      g.fillStyle = 'rgba(210,235,255,0.22)'; g.beginPath(); g.arc(cx, eyeY, 122, 0, 7); g.fill();
+      // eye white
+      g.fillStyle = '#fff'; g.beginPath(); g.ellipse(cx, eyeY, 80, 98, 0, 0, 7); g.fill();
+      g.save(); g.beginPath(); g.ellipse(cx, eyeY, 80, 98, 0, 0, 7); g.clip();
+      const ig = g.createLinearGradient(0, eyeY - 80, 0, eyeY + 90);
+      ig.addColorStop(0, '#0d0d14'); ig.addColorStop(0.55, '#1d2540'); ig.addColorStop(1, '#4a6fb5');
+      g.fillStyle = ig; g.beginPath(); g.ellipse(cx + s * 4, eyeY + 10, 60, 84, 0, 0, 7); g.fill();
+      g.fillStyle = '#000'; g.beginPath(); g.ellipse(cx + s * 4, eyeY + 4, 31, 46, 0, 0, 7); g.fill();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(cx + 24, eyeY - 30, 18, 0, 7); g.fill();
+      g.beginPath(); g.arc(cx - 20, eyeY + 42, 9, 0, 7); g.fill();
+      g.restore();
+      // upper lid
+      g.strokeStyle = '#000'; g.lineWidth = 15; g.beginPath(); g.ellipse(cx, eyeY, 82, 100, 0, Math.PI * 1.08, Math.PI * 1.92); g.stroke();
+      g.lineWidth = 9; g.beginPath(); g.moveTo(cx + s * 76, eyeY - 38); g.lineTo(cx + s * 100, eyeY - 52); g.stroke();
+      // glasses ring
+      g.lineWidth = 11; g.strokeStyle = '#0a0a0a'; g.beginPath(); g.arc(cx, eyeY, 122, 0, 7); g.stroke();
+      // temple arm
+      g.lineWidth = 8; g.beginPath(); g.moveTo(cx + s * 122, eyeY - 6); g.lineTo(cxm + s * 505, eyeY - 14); g.stroke();
+      // eyebrow
+      g.lineWidth = 15; g.beginPath(); g.moveTo(cx - 62, eyeY - 168 + s * 8); g.quadraticCurveTo(cx, eyeY - 190, cx + 62, eyeY - 160 - s * 8); g.stroke();
+    }
+    // bridge
+    g.strokeStyle = '#0a0a0a'; g.lineWidth = 9; g.beginPath(); g.moveTo(cxm - dx + 122, eyeY - 8); g.quadraticCurveTo(cxm, eyeY - 34, cxm + dx - 122, eyeY - 8); g.stroke();
+    // nose
+    g.strokeStyle = '#b97a4a'; g.lineWidth = 5; g.beginPath(); g.moveTo(cxm + 4, py(1.98)); g.quadraticCurveTo(cxm + 14, py(2.02), cxm + 2, py(2.04)); g.stroke();
+    // open smile
+    const my = py(2.2), mx = cxm + 8;
+    g.beginPath(); g.moveTo(mx - 44, my); g.quadraticCurveTo(mx, my - 8, mx + 44, my);
+    g.bezierCurveTo(mx + 40, my + 50, mx - 40, my + 50, mx - 44, my); g.closePath();
+    g.fillStyle = '#7d1a1a'; g.fill();
+    g.save(); g.clip(); g.fillStyle = '#e8626a'; g.beginPath(); g.ellipse(mx, my + 46, 26, 16, 0, 0, 7); g.fill(); g.restore();
+    g.strokeStyle = '#2a0808'; g.lineWidth = 6; g.stroke();
+  });
+  const patch = new T.Mesh(new T.SphereGeometry(R * 1.004, 48, 36, PHI0, PHL, TH0, THL),
+    new T.MeshBasicMaterial({ map: faceTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  patch.renderOrder = 2; skull.add(patch);
+
+  // ================= HAIR (curved anime locks) =================
+  const hair = new T.Group(); hair.name = 'hair'; head.add(hair);
+  const hc = new T.Vector3(0, HC + 0.04, -0.02), HR = 0.272;
+  const cap = mesh(new T.SphereGeometry(HR, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.58), C.hair, { th: 0.006 });
+  cap.rotation.x = -0.4; put(hair, cap, hc.x, hc.y, hc.z);
+  function spikeGeo(len, w, th, bend, seg = 8, rad = 10) {
+    const pos = [], idx = [];
+    for (let i = 0; i <= seg; i++) {
+      const t = i / seg, k = Math.pow(1 - t, 0.8), y = t * len, z = bend * len * t * t;
+      for (let j = 0; j < rad; j++) { const a = j / rad * Math.PI * 2; pos.push(Math.cos(a) * w * k, y, z + Math.sin(a) * th * k); }
+    }
+    for (let i = 0; i < seg; i++) for (let j = 0; j < rad; j++) {
+      const a = i * rad + j, b = i * rad + (j + 1) % rad, c = a + rad, d = b + rad; idx.push(a, c, b, b, c, d);
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  }
+  function lock(az, el, axis, len, w, th, bend) {
+    const d = new T.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+    const Y = axis.clone().normalize();
+    const Z = d.clone().addScaledVector(Y, -d.dot(Y)).normalize();
+    const X = new T.Vector3().crossVectors(Y, Z);
+    const m = mesh(spikeGeo(len, w, th, bend), C.hair, { th: 0.005 });
+    m.position.copy(hc).addScaledVector(d, HR * 0.88);
+    m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X, Y, Z));
+    hair.add(m); return m;
+  }
+  const up = new T.Vector3(0, 1, 0);
+  const dirOf = (az, el) => new T.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+  lock(0.1, 1.45, up.clone(), 0.26, 0.085, 0.05, -0.15);                       // crown tuft
+  for (let i = 0; i < 8; i++) { const az = i / 8 * Math.PI * 2 + 0.2; lock(az, 1.05, dirOf(az, 1.05).add(up.clone().multiplyScalar(0.9)), 0.22, 0.082, 0.045, 0.25); }
+  for (let i = 0; i < 9; i++) { const az = i / 9 * Math.PI * 2 + 0.5; lock(az, 0.5, dirOf(az, 0.5).add(up.clone().multiplyScalar(0.4)), 0.22, 0.085, 0.045, 0.3); }
+  for (const az of [-0.75, -0.38, 0, 0.38, 0.75])                              // fringe over forehead
+    lock(az, 0.64, new T.Vector3(Math.sin(az) * 0.5, -0.9, Math.cos(az) * 0.4), 0.17 + 0.02 * Math.cos(az * 3), 0.07, 0.04, 0.5);
+  for (const az of [-1.35, 1.35]) lock(az, 0.15, new T.Vector3(Math.sign(az) * 0.15, -1, 0.1), 0.17, 0.065, 0.04, 0.4); // sideburns
+  for (const az of [-0.5, 0, 0.5]) lock(Math.PI + az, 0.3, new T.Vector3(0, -0.8, -0.5), 0.2, 0.08, 0.045, 0.3);        // back
+
+  // ================= POSE & ANIMATION =================
+  function setPose(name) {
+    for (const s of [1, -1]) {
+      if (name === 'hands_on_hips') { arms[s].rotation.set(-0.12, 0, s * 0.55); elbows[s].rotation.z = -s * 1.2; }
+      else { arms[s].rotation.set(0, 0, s * 0.08); elbows[s].rotation.z = -s * 0.05; }
+    }
+    root.userData.pose = name;
+  }
+  function update(t, moving = false) {
+    head.rotation.y = Math.sin(t * 0.8) * 0.08;
+    torso.scale.y = 1 + Math.sin(t * 2) * 0.006;
+    if (moving) {
+      const a = Math.sin(t * 8) * 0.6;
+      legs[1].rotation.x = a; legs[-1].rotation.x = -a;
+      if (root.userData.pose === 'arms_down') { arms[1].rotation.x = -a * 0.8; arms[-1].rotation.x = a * 0.8; }
+      root.position.y = Math.abs(Math.sin(t * 8)) * 0.03;
+    } else {
+      legs[1].rotation.x = legs[-1].rotation.x = 0;
+      if (root.userData.pose === 'arms_down') arms[1].rotation.x = arms[-1].rotation.x = 0;
+      root.position.y = 0;
+    }
+  }
+  setPose(opts.pose || 'hands_on_hips');
+  root.userData = Object.assign(root.userData, { parts: { head, hair, torso, arms, elbows, legs }, setPose, update });
+  root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return root;
+}
+
+function loadModels(){
+  const ld = new GLTFLoader(), jobs = [];
+  const load = u => new Promise((ok,no) => ld.load(u, ok, undefined, no));
+  MODELS.enemies.forEach(u => jobs.push(load(u).then(g => {
+    const b = new THREE.Box3().setFromObject(g.scene), sz = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), k = MODELS.enemyHeight/(sz.y || 1);
+    ENEMY_TPL.push({scene:g.scene, k, ox:-c.x*k, oy:-b.min.y*k, oz:-c.z*k, clips:g.animations});
+  }).catch(err => console.warn("تعذر تحميل الشخصية", err))));
+  for (const id in MODELS.weapons) jobs.push(load(MODELS.weapons[id]).then(g => { WEAPON_TPL[id] = g.scene; }).catch(err => console.warn("تعذر تحميل السلاح", id, err)));
+  return Promise.all(jobs);
+}
+function playAct(e,n){
+  const a = e.acts[n] || e.acts.idle || e.acts.walk;
+  if (!a || e.cur === a) return;
+  a.reset().fadeIn(.2).play(); if (e.cur) e.cur.fadeOut(.2); e.cur = a;
+}
+function mkModelEnemy(x,z,i){
+  const T = ENEMY_TPL[i % ENEMY_TPL.length], H = MODELS.enemyHeight;
+  const e = {x,z,hp:CFG.enemyHP,yaw:rnd(0,6.28),alive:true,dead:0,ri:0,rd:1,route:[{x,z}],cd:1,alert:0,lx:0,lz:0,stuck:0,hit:[],g:new THREE.Group(),acts:{},cur:null,moved:false};
+  const inner = new THREE.Group(), m = SkeletonUtils.clone(T.scene);
+  m.scale.setScalar(T.k); m.position.set(T.ox,T.oy,T.oz);
+  inner.rotation.y = MODELS.enemyYaw; inner.add(m); e.g.add(inner);
+  const hm = new THREE.MeshBasicMaterial({visible:false});                      // مجسمات إصابة غير مرئية
+  const body = new THREE.Mesh(new THREE.BoxGeometry(.6,H*.62,.5), hm); body.position.y = H*.35; body.userData = {enemy:e, head:false};
+  const head = new THREE.Mesh(new THREE.SphereGeometry(H*.075+.05,8,6), hm); head.position.y = H*.87; head.userData = {enemy:e, head:true};
+  e.g.add(body, head); e.hit.push(body, head);
+  if (T.clips.length){                                                          // أنميشن: idle / walk / death حسب الأسماء
+    e.mix = new THREE.AnimationMixer(m);
+    for (const c of T.clips){
+      const n = c.name.toLowerCase(), a = e.mix.clipAction(c);
+      if (/death|die|dead/.test(n)){ a.setLoop(THREE.LoopOnce,1); a.clampWhenFinished = true; e.acts.death = a; }
+      else if (/walk|run/.test(n)) e.acts.walk = e.acts.walk || a;
+      else if (/idle|stand/.test(n)) e.acts.idle = e.acts.idle || a;
+    }
+    if (!e.acts.walk && !e.acts.idle){ const a = e.mix.clipAction(T.clips[0]); e.acts.walk = e.acts.idle = a; }
+    playAct(e,"idle");
+  }
+  e.g.position.set(x,0,z); scene.add(e.g);
+  return e;
+}
+/* ---------- الشخصية الأساسية: الولد الكرتوني (createCharacter) ---------- */
+const CHAR_COLORS = [   // ألوان كل عدو (الأول = الشخصية الأصلية)
+  {},
+  {shirt:0x2a6fe3, hair:0x5a3a22, pants:0x3a4a5a},
+  {shirt:0x2fa84f, hair:0xd9b24a},
+  {shirt:0x8a3fd1, hair:0x222a44},
+  {shirt:0xf08a1c, hair:0x7a2a1a}
+];
+const CHAR_POOL = [];   // تُبنى مرة واحدة وتُعاد استخدامها كل جولة (توفير أداء)
+function buildChar(i){
+  const ch = createCharacter({colors:CHAR_COLORS[i % CHAR_COLORS.length], pose:"aim", outline:!TOUCH});
+  const {arms, elbows} = ch.userData.parts;
+  arms[-1].rotation.set(-1.45, 0, -.08);               // اليد اليمنى تصوّب للأمام
+  arms[1].rotation.set(-1.4, 0, .25);                  // اليسرى تسند
+  const fist = elbows[-1].children.find(c => c.isGroup);
+  const gm = new THREE.MeshLambertMaterial({color:0x222428});
+  const gun = new THREE.Mesh(new THREE.BoxGeometry(.05,.34,.08), gm); gun.position.set(0,-.12,0); fist.add(gun);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(.025,.16,.025), gm); bar.position.set(0,-.38,.01); fist.add(bar);
+  ch.traverse(o => { if (o.isMesh && !o.material.isShaderMaterial) o.castShadow = true; });
+  return ch;
+}
+function getChar(i){ i %= CHAR_COLORS.length; return CHAR_POOL[i] || (CHAR_POOL[i] = buildChar(i)); }
+function mkCharEnemy(x,z,i){
+  const H = 1.8;
+  const e = {x,z,hp:CFG.enemyHP,yaw:rnd(0,6.28),alive:true,dead:0,ri:0,rd:1,route:[{x,z}],cd:1,alert:0,lx:0,lz:0,stuck:0,hit:[],g:new THREE.Group(),t:rnd(0,10),moved:false};
+  e.g.rotation.order = "YXZ";                          // السقوط للخلف بالنسبة لاتجاه الشخصية
+  e.ch = getChar(i); e.ch.position.set(0,0,0); e.ch.rotation.set(0,0,0); e.ch.visible = true; e.g.add(e.ch);
+  const hm = new THREE.MeshBasicMaterial({visible:false});                      // مجسمات إصابة غير مرئية
+  const body = new THREE.Mesh(new THREE.BoxGeometry(.6,H*.62,.5), hm); body.position.y = H*.35; body.userData = {enemy:e, head:false};
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.23,8,6), hm); head.position.y = H*.87; head.userData = {enemy:e, head:true};
+  e.g.add(body, head); e.hit.push(body, head);
+  e.g.position.set(x,0,z); scene.add(e.g);
+  return e;
+}
+function mkEnemy(x,z,i){ return ENEMY_TPL.length ? mkModelEnemy(x,z,i) : mkCharEnemy(x,z,i); }
+function damageEnemy(e,d){
+  e.hp -= d; e.alert = 5; e.lx = P.x; e.lz = P.z;
+  if (e.hp <= 0 && e.alive){
+    e.alive = false; P.kills++; say("☠ إقصاء!", 1);
+    if (enemies.every(o => !o.alive)) end(true, "تم إقصاء كل الأعداء");
+  }
+}
+function tracer(a,b){
+  const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]), new THREE.LineBasicMaterial({color:0xffe08a}));
+  scene.add(l); tr.push({l,t:.06});
+}
+function eShoot(e,d){
+  const hitP = Math.min(.95, Math.max(.08, CFG.enemyAcc - d*.01));      // الدقة تقل مع المسافة
+  const ok = Math.random() < hitP, o = ok ? 0 : 1.6;
+  const from = new THREE.Vector3(e.x+Math.sin(e.yaw)*.9, 1.2, e.z+Math.cos(e.yaw)*.9);
+  tracer(from, new THREE.Vector3(P.x+rnd(-o,o), P.y-.3+rnd(-o,o)*.4, P.z+rnd(-o,o)));
+  sfx("eshot", Math.max(.1, 1-d/50));
+  if (ok) hurt(CFG.enemyDmg);
+}
+function turn(e,t,dt){ e.yaw += angDiff(t,e.yaw) * Math.min(1, dt*8); }
+function nextWp(e){                                      // التنقل ذهاباً وإياباً على مسار الخريطة
+  let n = e.ri + e.rd;
+  if (n < 0 || n >= e.route.length){ e.rd = -e.rd; n = e.ri + e.rd; }
+  e.ri = Math.max(0, Math.min(e.route.length-1, n));
+}
+function updEnemy(e,dt){
+  if (!e.alive){
+    e.dead += dt;
+    if (e.mix && e.acts.death){ playAct(e,"death"); e.mix.update(dt); } else e.g.rotation.x = -Math.min(1.5, e.dead*5);
+    return;
+  }
+  const dx = P.x-e.x, dz = P.z-e.z, d = Math.hypot(dx,dz) || 1;
+  const dot = (Math.sin(e.yaw)*dx + Math.cos(e.yaw)*dz) / d;
+  const sees = d < CFG.enemySight && (dot > Math.cos(CFG.enemyFov) || e.alert > 0) && losEye(e.x,1.5,e.z,P.x,P.y-.15,P.z);
+  e.cd -= dt; e.alert = Math.max(0, e.alert-dt);
+  let tx, tz, spd = CFG.enemySpeed, go = true;
+  if (sees){
+    e.alert = 3; e.lx = P.x; e.lz = P.z;
+    const ty = Math.atan2(dx,dz); turn(e,ty,dt);
+    if (d < 14) go = false; else { tx = P.x; tz = P.z; }                // يقف ويطلق النار إذا اقترب
+    if (e.cd <= 0 && Math.abs(angDiff(e.yaw,ty)) < .25){ e.cd = rnd(...CFG.enemyFireDelay); eShoot(e,d); }
+  } else if (e.alert > 0){                                               // يلاحق آخر موقع معروف
+    tx = e.lx; tz = e.lz; if (Math.hypot(tx-e.x,tz-e.z) < 1.5) go = false;
+  } else {                                                               // دورية على المسار
+    const w = e.route[e.ri]; tx = w.x; tz = w.z; spd *= .6;
+    if (Math.hypot(tx-e.x,tz-e.z) < 1.5){ nextWp(e); go = false; }
+  }
+  e.moved = !!(go && tx !== undefined);
+  if (go && tx !== undefined){
+    const ax = tx-e.x, az = tz-e.z, l = Math.hypot(ax,az) || 1, ox = e.x, oz = e.z;
+    if (!sees) turn(e, Math.atan2(ax,az), dt);
+    move(e, ax/l*spd*dt, az/l*spd*dt, .4);
+    if (Math.hypot(e.x-ox,e.z-oz) < spd*dt*.3){                          // عالق؟ انتقل للنقطة التالية
+      e.stuck += dt; if (e.stuck > .7){ e.stuck = 0; nextWp(e); e.alert = 0; }
+    } else e.stuck = 0;
+  }
+  e.g.position.set(e.x,0,e.z); e.g.rotation.y = e.yaw;
+  if (e.mix){ playAct(e, e.moved ? "walk" : "idle"); e.mix.update(dt); }
+  if (e.ch){ e.t += dt; e.ch.userData.update(e.t, e.moved); }
+}
+
+/* ---------- الضرر والواجهة ---------- */
+function hurt(n){
+  P.hp -= n; sfx("hurt");
+  const d = $("dmg"); d.style.opacity = 1; setTimeout(() => d.style.opacity = 0, 120);
+  if (P.hp <= 0){ P.hp = 0; end(false, "نفدت صحتك"); }
+}
+function say(t,sec){ $("msg").textContent = t; msgT = sec; }
+function showOverlay(t1,t2,btn,mode="menu"){
+  $("t1").textContent = t1; $("t2").innerHTML = t2; $("go").textContent = btn;
+  $("ov").className = mode; $("ov").style.display = "flex";
+}
+function end(win,why){
+  if (state !== "play") return;
+  state = "over"; document.exitPointerLock(); $("hud").style.display = "none";
+  enterShowcase();
+  showOverlay(win ? "🏆 فزت!" : "💀 خسرت", `${why}<br>الإصابات: ${P.kills}`, "إعادة اللعب");
+}
+
+/* ---------- بدء/إعادة اللعبة ---------- */
+function clearEnemies(){
+  for (const e of enemies) scene.remove(e.g);
+  for (const t of tr) scene.remove(t.l);
+  enemies = []; tr = [];
+}
+function reset(){
+  clearEnemies(); hideSquad();
+  if (bomb){ scene.remove(bomb); bomb = null; }
+  const sp = MAPI.spawns.T[Math.floor(rnd(0, MAPI.spawns.T.length))];
+  Object.assign(P, {x:sp.x, z:sp.z, y:1.7, fy:0, vx:0, vz:0, h:1.7, vy:0, g:true, yaw:sp.yaw, pitch:0, hp:100, kills:0});
+  for (const k in WEAPONS) inv[k] = {ammo:WEAPONS[k].mag, res:WEAPONS[k].reserve};
+  weapon = WEAPONS.rifle; lastW = "pistol"; buildVM(); reloading = false; $("rl").style.display = "none";
+  timeLeft = CFG.roundTime; planted = false; plantT = 0; cd = 0; ads = false; adsT = 0;
+  const names = Object.keys(PATROLS).sort(() => Math.random()-.5);
+  for (let i = 0; i < CFG.enemyCount; i++){
+    const route = PATROLS[names[i % names.length]], idx = Math.floor(rnd(0, route.length)), q = route[idx];
+    const en = mkEnemy(q.x, q.z, i); en.route = route; en.ri = idx; enemies.push(en);
+  }
+}
+function lock(){
+  if (TOUCH){                                   // الجوال: شاشة كاملة + أفقي بدل قفل المؤشر
+    try { const d = document.documentElement; if (d.requestFullscreen) d.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape")).catch(() => {}); } catch(e){}
+    return;
+  }
+  try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => noLock = true); } catch(e){ noLock = true; }
+}
+$("go").onclick = () => {
+  audio();
+  if (state === "pause"){ state = "play"; lock(); }
+  else { reset(); state = "play"; leaveShowcase(); lock(); say("حظاً موفقاً! الأعداء ظاهرون على الرادار لحظات", 3); }
+  $("ov").style.display = "none"; $("hud").style.display = "block";
+};
+document.addEventListener("pointerlockchange", () => {
+  locked = document.pointerLockElement === cv;
+  if (!locked && state === "play" && !noLock){ state = "pause"; showOverlay("متوقف مؤقتاً","اضغط للمتابعة","متابعة","plain"); }
+});
+document.addEventListener("pointerlockerror", () => noLock = true);   // احتياط: التحكم بسحب الفأرة
+
+/* ---------- الإدخال ---------- */
+addEventListener("keydown", e => {
+  K[e.code] = true;
+  if (e.code === "Space") e.preventDefault();
+  if (state !== "play") return;
+  if (e.code === "KeyR") startReload();
+  if (SLOT[e.code]) setWeapon(SLOT[e.code]);
+  if (e.code === "KeyQ") setWeapon(lastW);
+});
+addEventListener("keyup", e => K[e.code] = false);
+addEventListener("mousedown", e => { if (e.button === 0 && !TOUCH) down = true; if (e.button === 2 && !TOUCH && state === "play") ads = true; });
+addEventListener("mouseup", e => { if (e.button === 0){ down = false; fired = false; } if (e.button === 2) ads = false; });
+addEventListener("mousemove", e => {
+  if (state !== "play" || !(locked || (noLock && down))) return;
+  P.yaw -= e.movementX*.0022*camera.fov/75; P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch - e.movementY*.0022*camera.fov/75));
+});
+addEventListener("contextmenu", e => e.preventDefault());
+addEventListener("wheel", e => {                       // عجلة الفأرة لتبديل السلاح
+  if (state !== "play") return;
+  const ids = Object.keys(WEAPONS);
+  setWeapon(ids[(ids.indexOf(weapon.id) + (e.deltaY > 0 ? 1 : ids.length-1)) % ids.length]);
+});
+
+/* ---------- أزرار اللمس للجوال ---------- */
+const T = {f:0, s:0};                               // قيم عصا التحريك
+if (TOUCH){
+  document.body.classList.add("touch"); noLock = true;
+  const op = {passive:false}, joy = $("joy"), knob = $("knob"); let jid = null;
+  const jmove = t => {
+    const r = joy.getBoundingClientRect(), R = r.width/2*.7;
+    let dx = t.clientX-(r.left+r.width/2), dy = t.clientY-(r.top+r.height/2); const m = Math.hypot(dx,dy);
+    if (m > R){ dx *= R/m; dy *= R/m; }
+    knob.style.transform = `translate(${dx}px,${dy}px)`; T.s = dx/R; T.f = -dy/R;
+  };
+  joy.addEventListener("touchstart", e => { e.preventDefault(); const t = e.changedTouches[0]; jid = t.identifier; jmove(t); }, op);
+  joy.addEventListener("touchmove", e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === jid) jmove(t); }, op);
+  const jend = e => { for (const t of e.changedTouches) if (t.identifier === jid){ jid = null; T.f = T.s = 0; knob.style.transform = ""; } };
+  joy.addEventListener("touchend", jend); joy.addEventListener("touchcancel", jend);
+  const lk = $("lk"), lt = {};                      // السحب على الشاشة = تصويب
+  lk.addEventListener("touchstart", e => { e.preventDefault(); for (const t of e.changedTouches) lt[t.identifier] = [t.clientX,t.clientY]; }, op);
+  lk.addEventListener("touchmove", e => {
+    e.preventDefault(); if (state !== "play") return;
+    for (const t of e.changedTouches){
+      const o = lt[t.identifier]; if (!o) continue;
+      P.yaw -= (t.clientX-o[0])*.005*camera.fov/75; P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch-(t.clientY-o[1])*.005*camera.fov/75));
+      o[0] = t.clientX; o[1] = t.clientY;
+    }
+  }, op);
+  const lend = e => { for (const t of e.changedTouches) delete lt[t.identifier]; };
+  lk.addEventListener("touchend", lend); lk.addEventListener("touchcancel", lend);
+  const hold = (id,on,off) => {
+    const b = $(id); b.addEventListener("touchstart", e => { e.preventDefault(); on(); }, op);
+    const f = e => { e.preventDefault(); if (off) off(); }; b.addEventListener("touchend", f, op); b.addEventListener("touchcancel", f, op);
+  };
+  hold("bfire", () => { down = true; }, () => { down = false; fired = false; });
+  hold("bjump", () => { K.Space = true; }, () => { K.Space = false; });
+  hold("bpl", () => { K.KeyE = true; }, () => { K.KeyE = false; });
+  hold("brel", () => { if (state === "play") startReload(); });
+  hold("bsw", () => { if (state === "play") setWeapon(lastW); });
+  hold("bads", () => { ads = !ads; $("bads").style.background = ads ? "rgba(222,155,53,.6)" : ""; });
+  hold("bcrh", () => { K.KeyC = !K.KeyC; $("bcrh").style.background = K.KeyC ? "rgba(222,155,53,.6)" : ""; });
+}
+
+/* ---------- تحميل النماذج الخارجية إن وُجدت ---------- */
+if (MODELS.enemies.length || Object.keys(MODELS.weapons).length){
+  $("go").disabled = true; $("go").textContent = "جارٍ تحميل النماذج...";
+  loadModels().then(() => { $("go").disabled = false; $("go").textContent = "ابدأ اللعب"; buildVM(); showGun(WEAPONS[viewK] ? viewK : "rifle"); });
+}
+
+/* ---------- التحديث (منطق اللعبة منفصل عن الرسم) ---------- */
+function update(dt){
+  // حركة اللاعب
+  const f = (K.KeyW?1:0)-(K.KeyS?1:0)+T.f, s = (K.KeyD?1:0)-(K.KeyA?1:0)+T.s, l = Math.max(1, Math.hypot(f,s));
+  const sn = Math.sin(P.yaw), cs = Math.cos(P.yaw);
+  const crouch = !!(K.KeyC || K.ControlLeft || K.ControlRight), walk = !!(K.ShiftLeft || K.ShiftRight);
+  const k = (f || s) ? (crouch ? 2.8 : walk ? 3 : 6)*(1 - .35*adsT) : 0;           // جلوس/مشي هادئ/ركض
+  const a = Math.min(1, dt*(P.g ? 10 : 1.5));                          // تسارع واحتكاك مثل CS
+  P.vx += ((-sn*f+cs*s)/l*k - P.vx)*a; P.vz += ((-cs*f-sn*s)/l*k - P.vz)*a;
+  const spd = Math.hypot(P.vx,P.vz); moving = spd > .5;
+  P.h += ((crouch ? 1.15 : 1.7) - P.h)*Math.min(1, dt*12);
+  move(P, P.vx*dt, P.vz*dt, .4, P.fy);
+  const gy = MAPI.groundAt(P.x, P.z, P.fy, .3);                        // أرضية الصناديق والدرج
+  if (K.Space && P.g){ P.vy = 6; P.g = false; }
+  P.vy -= 18*dt; P.fy += P.vy*dt;
+  if (P.fy <= gy){ P.fy = gy; P.vy = 0; P.g = true; } else P.g = false;
+  P.y = P.fy + P.h;
+  sprMul = (P.g ? 1 : 3.2) * (spd > 4 ? 2.2 : spd > 1.5 ? 1.2 : 1) * (crouch ? .6 : 1) * (1 - .5*adsT);
+  adsT += ((ads ? 1 : 0) - adsT)*Math.min(1, dt*12);                    // زوم: تضييق زاوية الرؤية
+  const fv = 75 - (75 - weapon.zoomFov)*adsT;
+  if (Math.abs(camera.fov - fv) > .05){ camera.fov = fv; camera.updateProjectionMatrix(); }
+  if (moving && P.g) bobT += dt*spd*1.6;
+
+  // السلاح
+  cd -= dt;
+  const s2 = inv[weapon.id];
+  if (down && cd <= 0 && (weapon.auto || !fired)) shoot();
+  if (reloading){
+    rt += dt; $("rlf").style.width = Math.min(100, rt/weapon.reload*100) + "%";
+    if (rt >= weapon.reload){
+      const take = Math.min(weapon.mag - s2.ammo, s2.res); s2.ammo += take; s2.res -= take;
+      reloading = false; $("rl").style.display = "none"; sfx("click");
+    }
+  }
+  kick = Math.max(0, kick - dt*.5);
+  flashT -= dt; flash.visible = flashT > 0; flash.rotation.z = Math.random()*6;
+
+  // زرع القنبلة
+  let near = null;
+  for (const k in MAPI.sites) if (Math.hypot(P.x-MAPI.sites[k].x, P.z-MAPI.sites[k].z) < MAPI.sites[k].r) near = k;
+  let prompt = "";
+  if (near && !planted){
+    if (K.KeyE){
+      plantT += dt; prompt = `جارٍ الزرع ${Math.round(plantT/3*100)}%`;
+      if (plantT >= 3){
+        planted = true; sfx("plant");
+        bomb = new THREE.Mesh(new THREE.BoxGeometry(.6,.3,.4), new THREE.MeshLambertMaterial({color:0xcc2222}));
+        bomb.position.set(P.x,.15,P.z); scene.add(bomb);
+        say(`💣 تم زرع القنبلة في الموقع ${near} — أقصِ الأعداء للفوز`, 3);
+      }
+    } else { plantT = 0; prompt = `${TOUCH ? "اضغط زر الزرع مطولاً" : "اضغط E مطولاً"} لزرع القنبلة — الموقع ${near}`; }
+  } else plantT = 0;
+  if (msgT > 0) msgT -= dt; else $("msg").textContent = prompt;
+  $("bpl").style.display = (TOUCH && near && !planted) ? "flex" : "none";
+
+  // الأعداء والتتبع
+  for (const e of enemies) updEnemy(e,dt);
+  for (let i = tr.length-1; i >= 0; i--){
+    tr[i].t -= dt;
+    if (tr[i].t <= 0){ scene.remove(tr[i].l); tr[i].l.geometry.dispose(); tr.splice(i,1); }
+  }
+
+  // المؤقت
+  timeLeft -= dt;
+  if (timeLeft <= 0){ timeLeft = 0; end(false, "انتهى الوقت"); }
+}
+function updateHUD(){
+  const s = inv[weapon.id] || {ammo:0,res:0}, m = Math.floor(timeLeft/60), sc = Math.floor(timeLeft%60);
+  $("xh").style.setProperty("--g", Math.min(26, 2 + sprMul*3.5) + "px");
+  $("hpf").style.width = P.hp + "%"; $("hpn").textContent = Math.ceil(P.hp);
+  $("tm").textContent = m + ":" + String(sc).padStart(2,"0");
+  $("kl").textContent = P.kills; $("en").textContent = enemies.filter(e => e.alive).length; $("am").textContent = s.ammo; $("rs").textContent = s.res; $("wn").textContent = weapon.name;
+}
+
+/* ---------- حلقة اللعبة: requestAnimationFrame + Delta Time ---------- */
+let last = performance.now();
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt = Math.min(.05, (now-last)/1000); last = now;
+  if (state === "play"){ update(dt); updateHUD(); drawRadar(dt); }
+  if (showcase){
+    SQUAD.forEach((q,i) => getChar(i).userData.update(now/1000 + i*.7, false)); ctl.update();
+    const a = dust.geometry.attributes.position.array;
+    for (let i = 0; i < a.length; i += 3){ a[i] += dt*.2; a[i+1] += dt*.06; if (a[i] > HX+14) a[i] = HX-14; if (a[i+1] > 8) a[i+1] = 0; }
+    dust.geometry.attributes.position.needsUpdate = true;
+  } else {
+    camera.position.set(P.x, P.fy + P.h + Math.sin(bobT)*.03*(moving?1:0), P.z);
+    camera.rotation.set(P.pitch, P.yaw, 0);
+    vm.position.set((.26 + Math.cos(bobT*.5)*.006*(moving?1:0))*(1-adsT), -.24 + .04*adsT + Math.sin(bobT)*.005*(moving?1:0), -.4 + .1*adsT + kick);
+    vm.rotation.x = reloading ? -Math.sin(rt/weapon.reload*Math.PI)*.8 : 0;
+  }
+  renderer.render(scene, camera);
+}
+
+/* ---------- الرادار ---------- */
+const mmc = $("mm").getContext("2d"); let radT = 0;
+function drawRadar(dt){
+  radT -= dt; if (radT > 0) return; radT = .1;
+  const ents = enemies.filter(e => e.alive && (e.alert > 0 || timeLeft > CFG.roundTime - 6)).map(e => ({x:e.x, z:e.z, color:"#ff4d4d"}));
+  ents.push({x:P.x, z:P.z, color:"#4fd1ff"});
+  MAPI.drawMinimap(mmc, 140, 140, ents);
+  const px = (P.x+62)*140/124, pz = (P.z+62)*140/124;
+  mmc.strokeStyle = "#4fd1ff"; mmc.lineWidth = 2; mmc.beginPath(); mmc.moveTo(px,pz);
+  mmc.lineTo(px - Math.sin(P.yaw)*14, pz - Math.cos(P.yaw)*14); mmc.stroke();
+}
+
+/* ---------- شاشة العرض (واجهة اللعبة): البطل + الخريطة + تقريب وتدوير ---------- */
+const HX = 0, HZ = 46;
+const SQUAD = [[0,0,0],[-1.9,-1.7,.25],[1.9,-1.7,-.25],[-3.6,-3.4,.35],[3.6,-3.4,-.35]];   // البطل + 4 رفاق
+function placeSquad(){ SQUAD.forEach((q,i) => { const c = getChar(i); c.visible = true; c.position.set(HX+q[0],0,HZ+q[1]); c.rotation.set(0,q[2],0); scene.add(c); }); }
+function hideSquad(){ SQUAD.forEach((q,i) => { getChar(i).visible = false; }); }
+const dust = (() => {                                  // غبار عائم في ضوء الشمس
+  const n = 350, g = new THREE.BufferGeometry(), a = new Float32Array(n*3);
+  for (let i = 0; i < n; i++){ a[i*3] = HX+rnd(-14,14); a[i*3+1] = rnd(0,8); a[i*3+2] = HZ+rnd(-14,14); }
+  g.setAttribute("position", new THREE.BufferAttribute(a,3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({color:0xffe6b0, size:.07, transparent:true, opacity:.55, depthWrite:false}));
+  p.frustumCulled = false; scene.add(p); return p;
+})();
+const ctl = new OrbitControls(camera, cv);
+ctl.enableDamping = true; ctl.enablePan = false; ctl.autoRotate = true; ctl.autoRotateSpeed = .5; ctl.zoomSpeed = 1.1; ctl.maxPolarAngle = Math.PI*.49;
+const VIEWS = {
+  hero: {target:[HX,1.25,HZ], pos:[HX+2.2,1.6,HZ+3.2], min:1.4, max:14},
+  map:  {target:[0,2,0], pos:[0,75,100], min:25, max:220},
+  gun:  {target:[7,1.2,48], pos:[8.1,1.5,49.6], min:.5, max:6}
+};
+// منصة عرض السلاح (تظهر بجانب الفريق، ويمكن التقريب منها)
+const GX = 7, GZ = HZ + 2;
+const stand = new THREE.Group(); stand.position.set(GX,0,GZ); scene.add(stand);
+const ped = new THREE.Mesh(new THREE.CylinderGeometry(.35,.42,1,24), new THREE.MeshStandardMaterial({color:0x2a2d33, roughness:.6, metalness:.4}));
+ped.position.y = .5; ped.castShadow = ped.receiveShadow = true; stand.add(ped);
+let gunObj = null;
+function procGun(w){
+  const g = new THREE.Group(), mt = new THREE.MeshStandardMaterial({color:w.color, roughness:.4, metalness:.7});
+  const bx = (sx,sy,sz,x,y,z,c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz), c ? new THREE.MeshStandardMaterial({color:c, roughness:.6}) : mt); m.position.set(x,y,z); g.add(m); };
+  bx(.07,.09,w.len,0,0,-w.len/2); bx(.04,.04,w.len*.6,0,.01,-w.len*1.3); bx(.06,.16,.07,0,-.12,-w.len*.4,0x1a1a1a); bx(.06,.12,.08,0,-.1,0,0x4a3b2a);
+  return g;
+}
+function showGun(id){
+  if (gunObj) stand.remove(gunObj);
+  const w = WEAPONS[id], g = WEAPON_TPL[id] ? vmModel(w) : procGun(w), L = w.len*1.6;
+  const holder = new THREE.Group(); holder.add(g);
+  holder.scale.setScalar(1.2/L); holder.position.set(0, 1.28, .6);            // طول السلاح المعروض 1.2 متر
+  holder.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  stand.add(holder); gunObj = holder;
+}
+showGun("rifle");
+let viewK = "hero", showcase = false;
+function shiftView(){      // في الشاشات العريضة: ينزاح المشهد لليسار ليظهر البطل بجانب القائمة
+  if (showcase && innerWidth > innerHeight*1.2) camera.setViewOffset(innerWidth, innerHeight, innerWidth*.16, 0, innerWidth, innerHeight);
+  else camera.clearViewOffset();
+}
+addEventListener("resize", shiftView);
+const SEQ = () => ["hero", ...Object.keys(WEAPONS), "map"];
+const LABEL = k => k === "hero" ? "الشخصية" : k === "map" ? "الخريطة" : "السلاح: " + WEAPONS[k].name;
+function setView(k){
+  viewK = k; const isGun = !!WEAPONS[k], v = VIEWS[isGun ? "gun" : k];
+  if (isGun) showGun(k);
+  ctl.target.set(...v.target); camera.position.set(...v.pos);
+  ctl.minDistance = v.min; ctl.maxDistance = v.max; ctl.update();
+  const q = SEQ(); $("vw").textContent = "التالي: " + LABEL(q[(q.indexOf(k)+1) % q.length]);
+}
+function enterShowcase(){
+  showcase = true; clearEnemies(); vm.visible = false; placeSquad(); stand.visible = true; dust.visible = true;
+  camera.fov = 45; ctl.enabled = true; $("hud").style.display = "none"; setView(viewK); shiftView();
+}
+function leaveShowcase(){ showcase = false; camera.fov = 75; camera.clearViewOffset(); stand.visible = false; dust.visible = false; ctl.enabled = false; vm.visible = true; }
+function zoom(f){
+  const v = camera.position.clone().sub(ctl.target);
+  v.setLength(THREE.MathUtils.clamp(v.length()*f, ctl.minDistance, ctl.maxDistance));
+  camera.position.copy(ctl.target).add(v); ctl.update();
+}
+$("vw").onclick = () => { const q = SEQ(); setView(q[(q.indexOf(viewK)+1) % q.length]); };
+$("zi").onclick = () => zoom(.8); $("zo").onclick = () => zoom(1.25);
+if (!document.documentElement.requestFullscreen) $("fs").style.display = "none";
+$("fs").onclick = () => {
+  if (document.fullscreenElement){ document.exitFullscreen(); return; }
+  try { document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape")).catch(() => {}); } catch(e){}
+};
+const DIFF = {   // مستويات الصعوبة
+  easy:   {enemyCount:3, enemyAcc:.35, enemyDmg:5,  enemySpeed:2.8},
+  normal: {enemyCount:4, enemyAcc:.55, enemyDmg:7,  enemySpeed:3.2},
+  hard:   {enemyCount:5, enemyAcc:.75, enemyDmg:10, enemySpeed:4}
+};
+document.querySelectorAll("#df button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#df button").forEach(x => x.classList.remove("on"));
+  b.classList.add("on"); Object.assign(CFG, DIFF[b.dataset.d]);
+});
+buildVM(); enterShowcase(); $("load").remove(); requestAnimationFrame(loop);
+
+/* =====================================================================
+   كيف تمدّد اللعبة؟
+   - سلاح جديد: أضف كائناً في WEAPONS ثم اربطه بزر في SLOT.
+   - صعوبة الأعداء: عدّل CFG (الدقة، الضرر، السرعة، الرؤية، عدد الأعداء).
+   - خريطة جديدة: عدّل createMap() (الصناديق والمباني والمسارات)، أو استبدلها بخريطتك
+     بشرط أن ترجع نفس الواجهة: setup, spawns, sites, routes, collide, groundAt, rayBlocked, drawMinimap.
+   ===================================================================== */
+</script>
+</body>
+</html>
