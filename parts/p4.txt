@@ -1,0 +1,404 @@
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(.025,.16,.025), gm); bar.position.set(0,-.38,.01); fist.add(bar);
+  ch.traverse(o => { if (o.isMesh && !o.material.isShaderMaterial) o.castShadow = true; });
+  return ch;
+}
+function getChar(i){ i %= CHAR_COLORS.length; return CHAR_POOL[i] || (CHAR_POOL[i] = buildChar(i)); }
+function mkCharEnemy(x,z,i){
+  const H = 1.8;
+  const e = {x,z,hp:CFG.enemyHP,yaw:rnd(0,6.28),alive:true,dead:0,ri:0,rd:1,route:[{x,z}],cd:1,alert:0,lx:0,lz:0,stuck:0,hit:[],g:new THREE.Group(),t:rnd(0,10),moved:false};
+  e.g.rotation.order = "YXZ";                          // السقوط للخلف بالنسبة لاتجاه الشخصية
+  e.ch = getChar(i); e.ch.position.set(0,0,0); e.ch.rotation.set(0,0,0); e.ch.visible = true; e.g.add(e.ch);
+  const hm = new THREE.MeshBasicMaterial({visible:false});                      // مجسمات إصابة غير مرئية
+  const body = new THREE.Mesh(new THREE.BoxGeometry(.6,H*.62,.5), hm); body.position.y = H*.35; body.userData = {enemy:e, head:false};
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.23,8,6), hm); head.position.y = H*.87; head.userData = {enemy:e, head:true};
+  e.g.add(body, head); e.hit.push(body, head);
+  e.g.position.set(x,0,z); scene.add(e.g);
+  return e;
+}
+function mkEnemy(x,z,i){ return ENEMY_TPL.length ? mkModelEnemy(x,z,i) : mkCharEnemy(x,z,i); }
+function damageEnemy(e,d){
+  e.hp -= d; e.alert = 5; e.lx = P.x; e.lz = P.z;
+  if (e.hp <= 0 && e.alive){
+    e.alive = false; P.kills++; say("☠ إقصاء!", 1);
+    if (enemies.every(o => !o.alive)) end(true, "تم إقصاء كل الأعداء");
+  }
+}
+function tracer(a,b){
+  const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]), new THREE.LineBasicMaterial({color:0xffe08a}));
+  scene.add(l); tr.push({l,t:.06});
+}
+function eShoot(e,d){
+  const hitP = Math.min(.95, Math.max(.08, CFG.enemyAcc - d*.01));      // الدقة تقل مع المسافة
+  const ok = Math.random() < hitP, o = ok ? 0 : 1.6;
+  const from = new THREE.Vector3(e.x+Math.sin(e.yaw)*.9, 1.2, e.z+Math.cos(e.yaw)*.9);
+  tracer(from, new THREE.Vector3(P.x+rnd(-o,o), P.y-.3+rnd(-o,o)*.4, P.z+rnd(-o,o)));
+  sfx("eshot", Math.max(.1, 1-d/50));
+  if (ok) hurt(CFG.enemyDmg);
+}
+function turn(e,t,dt){ e.yaw += angDiff(t,e.yaw) * Math.min(1, dt*8); }
+function nextWp(e){                                      // التنقل ذهاباً وإياباً على مسار الخريطة
+  let n = e.ri + e.rd;
+  if (n < 0 || n >= e.route.length){ e.rd = -e.rd; n = e.ri + e.rd; }
+  e.ri = Math.max(0, Math.min(e.route.length-1, n));
+}
+function updEnemy(e,dt){
+  if (!e.alive){
+    e.dead += dt;
+    if (e.mix && e.acts.death){ playAct(e,"death"); e.mix.update(dt); } else e.g.rotation.x = -Math.min(1.5, e.dead*5);
+    return;
+  }
+  const dx = P.x-e.x, dz = P.z-e.z, d = Math.hypot(dx,dz) || 1;
+  const dot = (Math.sin(e.yaw)*dx + Math.cos(e.yaw)*dz) / d;
+  const sees = d < CFG.enemySight && (dot > Math.cos(CFG.enemyFov) || e.alert > 0) && losEye(e.x,1.5,e.z,P.x,P.y-.15,P.z);
+  e.cd -= dt; e.alert = Math.max(0, e.alert-dt);
+  let tx, tz, spd = CFG.enemySpeed, go = true;
+  if (sees){
+    e.alert = 3; e.lx = P.x; e.lz = P.z;
+    const ty = Math.atan2(dx,dz); turn(e,ty,dt);
+    if (d < 14) go = false; else { tx = P.x; tz = P.z; }                // يقف ويطلق النار إذا اقترب
+    if (e.cd <= 0 && Math.abs(angDiff(e.yaw,ty)) < .25){ e.cd = rnd(...CFG.enemyFireDelay); eShoot(e,d); }
+  } else if (e.alert > 0){                                               // يلاحق آخر موقع معروف
+    tx = e.lx; tz = e.lz; if (Math.hypot(tx-e.x,tz-e.z) < 1.5) go = false;
+  } else {                                                               // دورية على المسار
+    const w = e.route[e.ri]; tx = w.x; tz = w.z; spd *= .6;
+    if (Math.hypot(tx-e.x,tz-e.z) < 1.5){ nextWp(e); go = false; }
+  }
+  e.moved = !!(go && tx !== undefined);
+  if (go && tx !== undefined){
+    const ax = tx-e.x, az = tz-e.z, l = Math.hypot(ax,az) || 1, ox = e.x, oz = e.z;
+    if (!sees) turn(e, Math.atan2(ax,az), dt);
+    move(e, ax/l*spd*dt, az/l*spd*dt, .4);
+    if (Math.hypot(e.x-ox,e.z-oz) < spd*dt*.3){                          // عالق؟ انتقل للنقطة التالية
+      e.stuck += dt; if (e.stuck > .7){ e.stuck = 0; nextWp(e); e.alert = 0; }
+    } else e.stuck = 0;
+  }
+  e.g.position.set(e.x,0,e.z); e.g.rotation.y = e.yaw;
+  if (e.mix){ playAct(e, e.moved ? "walk" : "idle"); e.mix.update(dt); }
+  if (e.ch){ e.t += dt; e.ch.userData.update(e.t, e.moved); }
+}
+
+/* ---------- الضرر والواجهة ---------- */
+function hurt(n){
+  P.hp -= n; sfx("hurt");
+  const d = $("dmg"); d.style.opacity = 1; setTimeout(() => d.style.opacity = 0, 120);
+  if (P.hp <= 0){ P.hp = 0; end(false, "نفدت صحتك"); }
+}
+function say(t,sec){ $("msg").textContent = t; msgT = sec; }
+function showOverlay(t1,t2,btn,mode="menu"){
+  $("t1").textContent = t1; $("t2").innerHTML = t2; $("go").textContent = btn;
+  $("ov").className = mode; $("ov").style.display = "flex";
+}
+function end(win,why){
+  if (state !== "play") return;
+  state = "over"; document.exitPointerLock(); $("hud").style.display = "none";
+  enterShowcase();
+  showOverlay(win ? "🏆 فزت!" : "💀 خسرت", `${why}<br>الإصابات: ${P.kills}`, "إعادة اللعب");
+}
+
+/* ---------- بدء/إعادة اللعبة ---------- */
+function clearEnemies(){
+  for (const e of enemies) scene.remove(e.g);
+  for (const t of tr) scene.remove(t.l);
+  enemies = []; tr = [];
+}
+function reset(){
+  clearEnemies(); hideSquad();
+  if (bomb){ scene.remove(bomb); bomb = null; }
+  const sp = MAPI.spawns.T[Math.floor(rnd(0, MAPI.spawns.T.length))];
+  Object.assign(P, {x:sp.x, z:sp.z, y:1.7, fy:0, vx:0, vz:0, h:1.7, vy:0, g:true, yaw:sp.yaw, pitch:0, hp:100, kills:0});
+  for (const k in WEAPONS) inv[k] = {ammo:WEAPONS[k].mag, res:WEAPONS[k].reserve};
+  weapon = WEAPONS.rifle; lastW = "pistol"; buildVM(); reloading = false; $("rl").style.display = "none";
+  timeLeft = CFG.roundTime; planted = false; plantT = 0; cd = 0; ads = false; adsT = 0;
+  const names = Object.keys(PATROLS).sort(() => Math.random()-.5);
+  for (let i = 0; i < CFG.enemyCount; i++){
+    const route = PATROLS[names[i % names.length]], idx = Math.floor(rnd(0, route.length)), q = route[idx];
+    const en = mkEnemy(q.x, q.z, i); en.route = route; en.ri = idx; enemies.push(en);
+  }
+}
+function lock(){
+  if (TOUCH){                                   // الجوال: شاشة كاملة + أفقي بدل قفل المؤشر
+    try { const d = document.documentElement; if (d.requestFullscreen) d.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape")).catch(() => {}); } catch(e){}
+    return;
+  }
+  try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => noLock = true); } catch(e){ noLock = true; }
+}
+$("go").onclick = () => {
+  audio();
+  if (state === "pause"){ state = "play"; lock(); }
+  else { reset(); state = "play"; leaveShowcase(); lock(); say("حظاً موفقاً! الأعداء ظاهرون على الرادار لحظات", 3); }
+  $("ov").style.display = "none"; $("hud").style.display = "block";
+};
+document.addEventListener("pointerlockchange", () => {
+  locked = document.pointerLockElement === cv;
+  if (!locked && state === "play" && !noLock){ state = "pause"; showOverlay("متوقف مؤقتاً","اضغط للمتابعة","متابعة","plain"); }
+});
+document.addEventListener("pointerlockerror", () => noLock = true);   // احتياط: التحكم بسحب الفأرة
+
+/* ---------- الإدخال ---------- */
+addEventListener("keydown", e => {
+  K[e.code] = true;
+  if (e.code === "Space") e.preventDefault();
+  if (state !== "play") return;
+  if (e.code === "KeyR") startReload();
+  if (SLOT[e.code]) setWeapon(SLOT[e.code]);
+  if (e.code === "KeyQ") setWeapon(lastW);
+});
+addEventListener("keyup", e => K[e.code] = false);
+addEventListener("mousedown", e => { if (e.button === 0 && !TOUCH) down = true; if (e.button === 2 && !TOUCH && state === "play") ads = true; });
+addEventListener("mouseup", e => { if (e.button === 0){ down = false; fired = false; } if (e.button === 2) ads = false; });
+addEventListener("mousemove", e => {
+  if (state !== "play" || !(locked || (noLock && down))) return;
+  P.yaw -= e.movementX*.0022*camera.fov/75; P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch - e.movementY*.0022*camera.fov/75));
+});
+addEventListener("contextmenu", e => e.preventDefault());
+addEventListener("wheel", e => {                       // عجلة الفأرة لتبديل السلاح
+  if (state !== "play") return;
+  const ids = Object.keys(WEAPONS);
+  setWeapon(ids[(ids.indexOf(weapon.id) + (e.deltaY > 0 ? 1 : ids.length-1)) % ids.length]);
+});
+
+/* ---------- أزرار اللمس للجوال ---------- */
+const T = {f:0, s:0};                               // قيم عصا التحريك
+if (TOUCH){
+  document.body.classList.add("touch"); noLock = true;
+  const op = {passive:false}, joy = $("joy"), knob = $("knob"); let jid = null;
+  const jmove = t => {
+    const r = joy.getBoundingClientRect(), R = r.width/2*.7;
+    let dx = t.clientX-(r.left+r.width/2), dy = t.clientY-(r.top+r.height/2); const m = Math.hypot(dx,dy);
+    if (m > R){ dx *= R/m; dy *= R/m; }
+    knob.style.transform = `translate(${dx}px,${dy}px)`; T.s = dx/R; T.f = -dy/R;
+  };
+  joy.addEventListener("touchstart", e => { e.preventDefault(); const t = e.changedTouches[0]; jid = t.identifier; jmove(t); }, op);
+  joy.addEventListener("touchmove", e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === jid) jmove(t); }, op);
+  const jend = e => { for (const t of e.changedTouches) if (t.identifier === jid){ jid = null; T.f = T.s = 0; knob.style.transform = ""; } };
+  joy.addEventListener("touchend", jend); joy.addEventListener("touchcancel", jend);
+  const lk = $("lk"), lt = {};                      // السحب على الشاشة = تصويب
+  lk.addEventListener("touchstart", e => { e.preventDefault(); for (const t of e.changedTouches) lt[t.identifier] = [t.clientX,t.clientY]; }, op);
+  lk.addEventListener("touchmove", e => {
+    e.preventDefault(); if (state !== "play") return;
+    for (const t of e.changedTouches){
+      const o = lt[t.identifier]; if (!o) continue;
+      P.yaw -= (t.clientX-o[0])*.005*camera.fov/75; P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch-(t.clientY-o[1])*.005*camera.fov/75));
+      o[0] = t.clientX; o[1] = t.clientY;
+    }
+  }, op);
+  const lend = e => { for (const t of e.changedTouches) delete lt[t.identifier]; };
+  lk.addEventListener("touchend", lend); lk.addEventListener("touchcancel", lend);
+  const hold = (id,on,off) => {
+    const b = $(id); b.addEventListener("touchstart", e => { e.preventDefault(); on(); }, op);
+    const f = e => { e.preventDefault(); if (off) off(); }; b.addEventListener("touchend", f, op); b.addEventListener("touchcancel", f, op);
+  };
+  hold("bfire", () => { down = true; }, () => { down = false; fired = false; });
+  hold("bjump", () => { K.Space = true; }, () => { K.Space = false; });
+  hold("bpl", () => { K.KeyE = true; }, () => { K.KeyE = false; });
+  hold("brel", () => { if (state === "play") startReload(); });
+  hold("bsw", () => { if (state === "play") setWeapon(lastW); });
+  hold("bads", () => { ads = !ads; $("bads").style.background = ads ? "rgba(222,155,53,.6)" : ""; });
+  hold("bcrh", () => { K.KeyC = !K.KeyC; $("bcrh").style.background = K.KeyC ? "rgba(222,155,53,.6)" : ""; });
+}
+
+/* ---------- تحميل النماذج الخارجية إن وُجدت ---------- */
+if (MODELS.enemies.length || Object.keys(MODELS.weapons).length){
+  $("go").disabled = true; $("go").textContent = "جارٍ تحميل النماذج...";
+  loadModels().then(() => { $("go").disabled = false; $("go").textContent = "ابدأ اللعب"; buildVM(); showGun(WEAPONS[viewK] ? viewK : "rifle"); });
+}
+
+/* ---------- التحديث (منطق اللعبة منفصل عن الرسم) ---------- */
+function update(dt){
+  // حركة اللاعب
+  const f = (K.KeyW?1:0)-(K.KeyS?1:0)+T.f, s = (K.KeyD?1:0)-(K.KeyA?1:0)+T.s, l = Math.max(1, Math.hypot(f,s));
+  const sn = Math.sin(P.yaw), cs = Math.cos(P.yaw);
+  const crouch = !!(K.KeyC || K.ControlLeft || K.ControlRight), walk = !!(K.ShiftLeft || K.ShiftRight);
+  const k = (f || s) ? (crouch ? 2.8 : walk ? 3 : 6)*(1 - .35*adsT) : 0;           // جلوس/مشي هادئ/ركض
+  const a = Math.min(1, dt*(P.g ? 10 : 1.5));                          // تسارع واحتكاك مثل CS
+  P.vx += ((-sn*f+cs*s)/l*k - P.vx)*a; P.vz += ((-cs*f-sn*s)/l*k - P.vz)*a;
+  const spd = Math.hypot(P.vx,P.vz); moving = spd > .5;
+  P.h += ((crouch ? 1.15 : 1.7) - P.h)*Math.min(1, dt*12);
+  move(P, P.vx*dt, P.vz*dt, .4, P.fy);
+  const gy = MAPI.groundAt(P.x, P.z, P.fy, .3);                        // أرضية الصناديق والدرج
+  if (K.Space && P.g){ P.vy = 6; P.g = false; }
+  P.vy -= 18*dt; P.fy += P.vy*dt;
+  if (P.fy <= gy){ P.fy = gy; P.vy = 0; P.g = true; } else P.g = false;
+  P.y = P.fy + P.h;
+  sprMul = (P.g ? 1 : 3.2) * (spd > 4 ? 2.2 : spd > 1.5 ? 1.2 : 1) * (crouch ? .6 : 1) * (1 - .5*adsT);
+  adsT += ((ads ? 1 : 0) - adsT)*Math.min(1, dt*12);                    // زوم: تضييق زاوية الرؤية
+  const fv = 75 - (75 - weapon.zoomFov)*adsT;
+  if (Math.abs(camera.fov - fv) > .05){ camera.fov = fv; camera.updateProjectionMatrix(); }
+  if (moving && P.g) bobT += dt*spd*1.6;
+
+  // السلاح
+  cd -= dt;
+  const s2 = inv[weapon.id];
+  if (down && cd <= 0 && (weapon.auto || !fired)) shoot();
+  if (reloading){
+    rt += dt; $("rlf").style.width = Math.min(100, rt/weapon.reload*100) + "%";
+    if (rt >= weapon.reload){
+      const take = Math.min(weapon.mag - s2.ammo, s2.res); s2.ammo += take; s2.res -= take;
+      reloading = false; $("rl").style.display = "none"; sfx("click");
+    }
+  }
+  kick = Math.max(0, kick - dt*.5);
+  flashT -= dt; flash.visible = flashT > 0; flash.rotation.z = Math.random()*6;
+
+  // زرع القنبلة
+  let near = null;
+  for (const k in MAPI.sites) if (Math.hypot(P.x-MAPI.sites[k].x, P.z-MAPI.sites[k].z) < MAPI.sites[k].r) near = k;
+  let prompt = "";
+  if (near && !planted){
+    if (K.KeyE){
+      plantT += dt; prompt = `جارٍ الزرع ${Math.round(plantT/3*100)}%`;
+      if (plantT >= 3){
+        planted = true; sfx("plant");
+        bomb = new THREE.Mesh(new THREE.BoxGeometry(.6,.3,.4), new THREE.MeshLambertMaterial({color:0xcc2222}));
+        bomb.position.set(P.x,.15,P.z); scene.add(bomb);
+        say(`💣 تم زرع القنبلة في الموقع ${near} — أقصِ الأعداء للفوز`, 3);
+      }
+    } else { plantT = 0; prompt = `${TOUCH ? "اضغط زر الزرع مطولاً" : "اضغط E مطولاً"} لزرع القنبلة — الموقع ${near}`; }
+  } else plantT = 0;
+  if (msgT > 0) msgT -= dt; else $("msg").textContent = prompt;
+  $("bpl").style.display = (TOUCH && near && !planted) ? "flex" : "none";
+
+  // الأعداء والتتبع
+  for (const e of enemies) updEnemy(e,dt);
+  for (let i = tr.length-1; i >= 0; i--){
+    tr[i].t -= dt;
+    if (tr[i].t <= 0){ scene.remove(tr[i].l); tr[i].l.geometry.dispose(); tr.splice(i,1); }
+  }
+
+  // المؤقت
+  timeLeft -= dt;
+  if (timeLeft <= 0){ timeLeft = 0; end(false, "انتهى الوقت"); }
+}
+function updateHUD(){
+  const s = inv[weapon.id] || {ammo:0,res:0}, m = Math.floor(timeLeft/60), sc = Math.floor(timeLeft%60);
+  $("xh").style.setProperty("--g", Math.min(26, 2 + sprMul*3.5) + "px");
+  $("hpf").style.width = P.hp + "%"; $("hpn").textContent = Math.ceil(P.hp);
+  $("tm").textContent = m + ":" + String(sc).padStart(2,"0");
+  $("kl").textContent = P.kills; $("en").textContent = enemies.filter(e => e.alive).length; $("am").textContent = s.ammo; $("rs").textContent = s.res; $("wn").textContent = weapon.name;
+}
+
+/* ---------- حلقة اللعبة: requestAnimationFrame + Delta Time ---------- */
+let last = performance.now();
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt = Math.min(.05, (now-last)/1000); last = now;
+  if (state === "play"){ update(dt); updateHUD(); drawRadar(dt); }
+  if (showcase){
+    SQUAD.forEach((q,i) => getChar(i).userData.update(now/1000 + i*.7, false)); ctl.update();
+    const a = dust.geometry.attributes.position.array;
+    for (let i = 0; i < a.length; i += 3){ a[i] += dt*.2; a[i+1] += dt*.06; if (a[i] > HX+14) a[i] = HX-14; if (a[i+1] > 8) a[i+1] = 0; }
+    dust.geometry.attributes.position.needsUpdate = true;
+  } else {
+    camera.position.set(P.x, P.fy + P.h + Math.sin(bobT)*.03*(moving?1:0), P.z);
+    camera.rotation.set(P.pitch, P.yaw, 0);
+    vm.position.set((.26 + Math.cos(bobT*.5)*.006*(moving?1:0))*(1-adsT), -.24 + .04*adsT + Math.sin(bobT)*.005*(moving?1:0), -.4 + .1*adsT + kick);
+    vm.rotation.x = reloading ? -Math.sin(rt/weapon.reload*Math.PI)*.8 : 0;
+  }
+  renderer.render(scene, camera);
+}
+
+/* ---------- الرادار ---------- */
+const mmc = $("mm").getContext("2d"); let radT = 0;
+function drawRadar(dt){
+  radT -= dt; if (radT > 0) return; radT = .1;
+  const ents = enemies.filter(e => e.alive && (e.alert > 0 || timeLeft > CFG.roundTime - 6)).map(e => ({x:e.x, z:e.z, color:"#ff4d4d"}));
+  ents.push({x:P.x, z:P.z, color:"#4fd1ff"});
+  MAPI.drawMinimap(mmc, 140, 140, ents);
+  const px = (P.x+62)*140/124, pz = (P.z+62)*140/124;
+  mmc.strokeStyle = "#4fd1ff"; mmc.lineWidth = 2; mmc.beginPath(); mmc.moveTo(px,pz);
+  mmc.lineTo(px - Math.sin(P.yaw)*14, pz - Math.cos(P.yaw)*14); mmc.stroke();
+}
+
+/* ---------- شاشة العرض (واجهة اللعبة): البطل + الخريطة + تقريب وتدوير ---------- */
+const HX = 0, HZ = 46;
+const SQUAD = [[0,0,0],[-1.9,-1.7,.25],[1.9,-1.7,-.25],[-3.6,-3.4,.35],[3.6,-3.4,-.35]];   // البطل + 4 رفاق
+function placeSquad(){ SQUAD.forEach((q,i) => { const c = getChar(i); c.visible = true; c.position.set(HX+q[0],0,HZ+q[1]); c.rotation.set(0,q[2],0); scene.add(c); }); }
+function hideSquad(){ SQUAD.forEach((q,i) => { getChar(i).visible = false; }); }
+const dust = (() => {                                  // غبار عائم في ضوء الشمس
+  const n = 350, g = new THREE.BufferGeometry(), a = new Float32Array(n*3);
+  for (let i = 0; i < n; i++){ a[i*3] = HX+rnd(-14,14); a[i*3+1] = rnd(0,8); a[i*3+2] = HZ+rnd(-14,14); }
+  g.setAttribute("position", new THREE.BufferAttribute(a,3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({color:0xffe6b0, size:.07, transparent:true, opacity:.55, depthWrite:false}));
+  p.frustumCulled = false; scene.add(p); return p;
+})();
+const ctl = new OrbitControls(camera, cv);
+ctl.enableDamping = true; ctl.enablePan = false; ctl.autoRotate = true; ctl.autoRotateSpeed = .5; ctl.zoomSpeed = 1.1; ctl.maxPolarAngle = Math.PI*.49;
+const VIEWS = {
+  hero: {target:[HX,1.25,HZ], pos:[HX+2.2,1.6,HZ+3.2], min:1.4, max:14},
+  map:  {target:[0,2,0], pos:[0,75,100], min:25, max:220},
+  gun:  {target:[7,1.2,48], pos:[8.1,1.5,49.6], min:.5, max:6}
+};
+// منصة عرض السلاح (تظهر بجانب الفريق، ويمكن التقريب منها)
+const GX = 7, GZ = HZ + 2;
+const stand = new THREE.Group(); stand.position.set(GX,0,GZ); scene.add(stand);
+const ped = new THREE.Mesh(new THREE.CylinderGeometry(.35,.42,1,24), new THREE.MeshStandardMaterial({color:0x2a2d33, roughness:.6, metalness:.4}));
+ped.position.y = .5; ped.castShadow = ped.receiveShadow = true; stand.add(ped);
+let gunObj = null;
+function procGun(w){
+  const g = new THREE.Group(), mt = new THREE.MeshStandardMaterial({color:w.color, roughness:.4, metalness:.7});
+  const bx = (sx,sy,sz,x,y,z,c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz), c ? new THREE.MeshStandardMaterial({color:c, roughness:.6}) : mt); m.position.set(x,y,z); g.add(m); };
+  bx(.07,.09,w.len,0,0,-w.len/2); bx(.04,.04,w.len*.6,0,.01,-w.len*1.3); bx(.06,.16,.07,0,-.12,-w.len*.4,0x1a1a1a); bx(.06,.12,.08,0,-.1,0,0x4a3b2a);
+  return g;
+}
+function showGun(id){
+  if (gunObj) stand.remove(gunObj);
+  const w = WEAPONS[id], g = WEAPON_TPL[id] ? vmModel(w) : procGun(w), L = w.len*1.6;
+  const holder = new THREE.Group(); holder.add(g);
+  holder.scale.setScalar(1.2/L); holder.position.set(0, 1.28, .6);            // طول السلاح المعروض 1.2 متر
+  holder.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  stand.add(holder); gunObj = holder;
+}
+showGun("rifle");
+let viewK = "hero", showcase = false;
+function shiftView(){      // في الشاشات العريضة: ينزاح المشهد لليسار ليظهر البطل بجانب القائمة
+  if (showcase && innerWidth > innerHeight*1.2) camera.setViewOffset(innerWidth, innerHeight, innerWidth*.16, 0, innerWidth, innerHeight);
+  else camera.clearViewOffset();
+}
+addEventListener("resize", shiftView);
+const SEQ = () => ["hero", ...Object.keys(WEAPONS), "map"];
+const LABEL = k => k === "hero" ? "الشخصية" : k === "map" ? "الخريطة" : "السلاح: " + WEAPONS[k].name;
+function setView(k){
+  viewK = k; const isGun = !!WEAPONS[k], v = VIEWS[isGun ? "gun" : k];
+  if (isGun) showGun(k);
+  ctl.target.set(...v.target); camera.position.set(...v.pos);
+  ctl.minDistance = v.min; ctl.maxDistance = v.max; ctl.update();
+  const q = SEQ(); $("vw").textContent = "التالي: " + LABEL(q[(q.indexOf(k)+1) % q.length]);
+}
+function enterShowcase(){
+  showcase = true; clearEnemies(); vm.visible = false; placeSquad(); stand.visible = true; dust.visible = true;
+  camera.fov = 45; ctl.enabled = true; $("hud").style.display = "none"; setView(viewK); shiftView();
+}
+function leaveShowcase(){ showcase = false; camera.fov = 75; camera.clearViewOffset(); stand.visible = false; dust.visible = false; ctl.enabled = false; vm.visible = true; }
+function zoom(f){
+  const v = camera.position.clone().sub(ctl.target);
+  v.setLength(THREE.MathUtils.clamp(v.length()*f, ctl.minDistance, ctl.maxDistance));
+  camera.position.copy(ctl.target).add(v); ctl.update();
+}
+$("vw").onclick = () => { const q = SEQ(); setView(q[(q.indexOf(viewK)+1) % q.length]); };
+$("zi").onclick = () => zoom(.8); $("zo").onclick = () => zoom(1.25);
+if (!document.documentElement.requestFullscreen) $("fs").style.display = "none";
+$("fs").onclick = () => {
+  if (document.fullscreenElement){ document.exitFullscreen(); return; }
+  try { document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape")).catch(() => {}); } catch(e){}
+};
+const DIFF = {   // مستويات الصعوبة
+  easy:   {enemyCount:3, enemyAcc:.35, enemyDmg:5,  enemySpeed:2.8},
+  normal: {enemyCount:4, enemyAcc:.55, enemyDmg:7,  enemySpeed:3.2},
+  hard:   {enemyCount:5, enemyAcc:.75, enemyDmg:10, enemySpeed:4}
+};
+document.querySelectorAll("#df button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#df button").forEach(x => x.classList.remove("on"));
+  b.classList.add("on"); Object.assign(CFG, DIFF[b.dataset.d]);
+});
+buildVM(); enterShowcase(); $("load").remove(); requestAnimationFrame(loop);
+
+/* =====================================================================
+   كيف تمدّد اللعبة؟
+   - سلاح جديد: أضف كائناً في WEAPONS ثم اربطه بزر في SLOT.
+   - صعوبة الأعداء: عدّل CFG (الدقة، الضرر، السرعة، الرؤية، عدد الأعداء).
+   - خريطة جديدة: عدّل createMap() (الصناديق والمباني والمسارات)، أو استبدلها بخريطتك
+     بشرط أن ترجع نفس الواجهة: setup, spawns, sites, routes, collide, groundAt, rayBlocked, drawMinimap.
+   ===================================================================== */
+</script>
+</body>
+</html>
