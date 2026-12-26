@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['index.html', 'manifest.json', 'sw.js', '.github/workflows/apk.yml']
+    paths: ['index.html', 'manifest.json', 'sw.js', '*.glb', '.github/workflows/apk.yml']
 permissions:
   contents: write
 jobs:
@@ -28,6 +28,7 @@ jobs:
           cp package/examples/jsm/controls/OrbitControls.js www/vendor/three/examples/jsm/controls/
           cp package/examples/jsm/utils/SkeletonUtils.js package/examples/jsm/utils/BufferGeometryUtils.js www/vendor/three/examples/jsm/utils/
           cp index.html manifest.json sw.js icon-192.png icon-512.png www/
+          cp *.glb www/ 2>/dev/null || true
           sed -i 's#https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js#./vendor/three/build/three.module.js#g; s#https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/#./vendor/three/examples/jsm/#g' www/index.html
           grep -c "vendor/three" www/index.html
       - name: Create Android project (Capacitor)
@@ -39,6 +40,10 @@ jobs:
           npx cap sync android
           sed -i 's#<activity#<activity android:screenOrientation="sensorLandscape"#' android/app/src/main/AndroidManifest.xml
           sed -i 's#</style>#<item name="android:windowFullscreen">true</item></style>#g' android/app/src/main/res/values/styles.xml
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
       - name: Build debug APK
         run: |
           cd android
