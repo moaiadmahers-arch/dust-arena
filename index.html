@@ -183,7 +183,7 @@ const CFG = {
 /* ---------- نماذج 3D خارجية (GLB/GLTF) — اتركها فارغة لاستخدام الشخصيات المدمجة ---------- */
 const MODELS = {
   enemies: [],        // مثال: ["models/char1.glb","models/char2.glb"] أو data:model/gltf-binary;base64,...
-  weapons: {},        // مثال: {rifle:"models/ak.glb", pistol:"models/pistol.glb"}
+  weapons: {pistol:"pistol.glb"},        // مثال: {rifle:"models/ak.glb", pistol:"models/pistol.glb"}
   enemyHeight: 1.9,   // الطول المطلوب للشخصية (يُضبط تلقائياً)
   enemyYaw: 0,        // لو النموذج ينظر لاتجاه خاطئ: Math.PI (180°) أو Math.PI/2
   weaponYaw: {}       // مثال: {rifle: Math.PI/2} حتى تتجه الماسورة للأمام (-Z)
@@ -681,7 +681,7 @@ function buildVM(){
   bx(.06,.12,.08,0,-.1,0,0x4a3b2a);               // المقبض
   }
   flash = new THREE.Mesh(new THREE.PlaneGeometry(.3,.3), new THREE.MeshBasicMaterial({color:0xffcc55, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide}));
-  flash.position.set(0,.01,-w.len*1.65); flash.visible = false; vm.add(flash);
+  flash.position.set(0, WEAPON_TPL[w.id] ? .11 : .01, -w.len*1.65); flash.visible = false; vm.add(flash);
 }
 function setWeapon(id){
   if (!WEAPONS[id] || WEAPONS[id] === weapon) return;
@@ -993,7 +993,7 @@ function loadModels(){
     const b = new THREE.Box3().setFromObject(g.scene), sz = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), k = MODELS.enemyHeight/(sz.y || 1);
     ENEMY_TPL.push({scene:g.scene, k, ox:-c.x*k, oy:-b.min.y*k, oz:-c.z*k, clips:g.animations});
   }).catch(err => console.warn("تعذر تحميل الشخصية", err))));
-  for (const id in MODELS.weapons) jobs.push(load(MODELS.weapons[id]).then(g => { WEAPON_TPL[id] = g.scene; }).catch(err => console.warn("تعذر تحميل السلاح", id, err)));
+  for (const id in MODELS.weapons) jobs.push(load(MODELS.weapons[id]).then(g => { g.scene.traverse(o => { if (o.isMesh && o.material.metalness > .4) o.material.metalness = .4; }); WEAPON_TPL[id] = g.scene; }).catch(err => console.warn("تعذر تحميل السلاح", id, err)));
   return Promise.all(jobs);
 }
 function playAct(e,n){
